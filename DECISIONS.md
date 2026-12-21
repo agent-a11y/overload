@@ -59,3 +59,10 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **AMRAP sets keep their weight in deload weeks,** because the spec says it never changes on its own. The target is last time's reps, not one more.
 - **At bodyweight,** once every set passes the rep maximum the app offers a button to add one step. It never adds load by itself.
 - **Drop sets do not count** toward progression, records or weekly volume. Only working sets do.
+
+## Backup
+
+- **A cancelled share sheet is not a backup.** The date only moves when the file was shared or saved.
+- **With no backup yet, the 14 days count from your first workout.**
+- **Restoring replaces everything except photos,** in one step. If any part fails, nothing changes.
+- **CSV weights use the unit on screen,** and the column heading names it.

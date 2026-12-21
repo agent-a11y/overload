@@ -1,6 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { BackupButton } from '../components/BackupSection';
 import { DayStart } from '../components/DayStart';
+import { backupDue } from '../db/backup';
 import { db } from '../db/db';
+import { getSettings } from '../db/setup';
 import { restartProgram } from '../db/programs';
 import type { Session } from '../db/types';
 import { followingWeek, weekProgress } from '../engine/program';
@@ -15,18 +18,27 @@ export function TodayScreen() {
   const data = useLiveQuery(async () => {
     const program = await db.programs.where('active').equals(1).first();
     const open = (await activeSession()) ?? null;
+    const settings = await getSettings();
+    const first = await db.sessions.where('status').equals('done').sortBy('startedAt').then((l) => l[0]?.startedAt ?? null);
+    const remind = backupDue(settings, first, Date.now()) ? { ever: settings.lastBackupAt != null, days: Math.floor((Date.now() - (settings.lastBackupAt ?? first ?? 0)) / 86_400_000) } : null;
     const logged = open ? await db.sets.where({ sessionId: open.id }).filter((s) => s.at != null).count() : 0;
-    if (!program) return { program: null, open, logged };
+    if (!program) return { program: null, open, logged, remind };
     const days = await db.programDays.where({ programId: program.id }).toArray();
     const sessions = await db.sessions.where({ programId: program.id }).toArray();
-    return { program, open, logged, week: weekProgress(program, days, sessions, program.currentWeek), following: followingWeek(program, days) };
+    return { program, open, logged, remind, week: weekProgress(program, days, sessions, program.currentWeek), following: followingWeek(program, days) };
   });
   if (!data) return null;
-  const { program, open, logged } = data;
+  const { program, open, logged, remind } = data;
 
   return (
     <main className="screen">
       <p className="dim today-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+      {remind && !open && (
+        <div className="notice">
+          <span className="grow"><h3>Time for a backup</h3><span className="dim small">{remind.ever ? `The last one was ${remind.days} days ago.` : `You have ${remind.days} days of training with no copy.`}</span></span>
+          <BackupButton className="btn">Back up</BackupButton>
+        </div>
+      )}
       {open ? <OpenWorkout session={open} logged={logged} />
         : !program ? (
           <>

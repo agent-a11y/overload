@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BackupSection } from '../components/BackupSection';
 import { titleCase } from '../components/ExerciseForm';
 import { Icon, NumberInput, Segmented, Sheet, toast } from '../components/ui';
 import { useSettings } from '../components/hooks';
@@ -70,6 +71,7 @@ export function SettingsScreen() {
         </div>
       </section>
 
+      <BackupSection />
       <Storage />
 
       {volumeOpen && (
