@@ -166,6 +166,19 @@ export interface Photo {
   createdAt: number;
 }
 
+export type Sex = 'men' | 'women';
+
+/** Kept up to date from the log. `id` is a lift in data/standards.json, or "overall". */
+export interface StoredRank {
+  id: string;
+  /** Null when there is nothing from the last 8 weeks to rate. */
+  rating: number | null;
+  peak: number;
+  peakDate: string;
+  /** The set behind the current rating. Weights in pounds. */
+  best: { weight: number; reps: number; date: string; e1rm: number; bodyweight: number | null } | null;
+}
+
 export interface VolumeBand { min: number; max: number }
 
 export interface Settings {
@@ -179,4 +192,10 @@ export interface Settings {
   volume: Partial<Record<Muscle, VolumeBand>>;
   lastBackupAt: number | null;
   createdAt: number;
+  /** Which strength standards to rate against. Null until chosen. */
+  sex: Sex | null;
+  /** 0 ignores bodyweight, 1 is pound for pound. */
+  bodyweightExponent: number;
+  /** In pounds. Null uses the default for the chosen sex. */
+  referenceBodyweight: number | null;
 }

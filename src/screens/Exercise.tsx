@@ -2,16 +2,21 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { ExerciseForm, titleCase } from '../components/ExerciseForm';
 import { LastSessions, StrengthChart, useExerciseHistory } from '../components/ExerciseSheet';
+import { RankPlate } from '../components/RankPlate';
 import { TopBar } from '../components/ui';
 import { recordSets } from '../db/stats';
+import { liftFor, tierOf } from '../engine/ranks';
+import { db } from '../db/db';
 import { currentBests } from '../engine/records';
 import { formatDate } from '../lib/dates';
 import { formatLoadUnit, plural } from '../lib/format';
 import { formatWeight } from '../lib/units';
+import { href } from '../router';
 
 export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
   const data = useExerciseHistory(exerciseId);
   const bests = useLiveQuery(async () => currentBests(await recordSets([exerciseId])), [exerciseId]);
+  const rank = useLiveQuery(async () => { const e = await db.exercises.get(exerciseId); const lift = e && liftFor(e); return lift ? db.ranks.get(lift.id) : undefined; }, [exerciseId]);
   const [editing, setEditing] = useState(false);
   const [limit, setLimit] = useState(10);
   if (!data || !bests) return null;
@@ -26,6 +31,9 @@ export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
         <p className="dim">{[titleCase(exercise.primary), ...exercise.secondary].join(', ')} · {exercise.equipment}</p>
         {exercise.notes && <p>{exercise.notes}</p>}
       </div>
+      {rank?.rating != null && (
+        <a className="card item" href={href('progress', 'ranks')}><RankPlate tier={tierOf(rank.rating)} size={44} /><span className="grow"><h3>{tierOf(rank.rating)}</h3><span className="dim small">Strength rank</span></span><span className="num plan-load">{rank.rating}</span></a>
+      )}
       <StrengthChart performances={performances} units={units} />
       {bests.heaviest && (
         <section className="section">

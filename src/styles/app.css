@@ -1,5 +1,6 @@
 /* Rubber floor, chalk, and calibrated plates. Colour always means something:
-   yellow = resting, green = done, red = record or destructive, blue = light day. */
+   yellow = resting, green = done, red = record or destructive, blue = light day.
+   Rank plates are the one exception: they wear the metal of their tier. */
 :root {
   --bg: #121110;
   --s1: #1d1b19;
@@ -178,7 +179,7 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.6); animation: fade 160ms; }
 .notice .btn { min-height: 44px; padding: 0 16px; background: var(--chalk); color: var(--ink); }
 .toast {
   position: fixed; z-index: 60; left: 50%; top: calc(var(--top) + 12px); transform: translateX(-50%);
-  max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 14px;
+  width: max-content; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 14px;
   background: var(--chalk); color: var(--ink); font-weight: 650; box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
   animation: drop 200ms ease-out;
 }
@@ -379,3 +380,15 @@ tr[data-type='warmup'] .set-values button, tr[data-type='drop'] .set-values butt
 .photo-full { display: block; width: 100%; max-height: 70dvh; object-fit: contain; border-radius: 14px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compare img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; }
+
+/* Ranks: weight plates cast in each tier's metal */
+.rank-plate { display: block; flex: none; }
+.overall { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 4px 0 8px; }
+.rank-card { display: flex; align-items: flex-start; gap: 14px; }
+.rank-rating { font-size: 30px; line-height: 1; font-weight: 800; }
+.rank-bar { margin: 10px 0 8px; height: 8px; }
+.rank-bar i { background: var(--chalk); }
+.rank-up { overflow: clip; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0; }
+.rank-up .rank-plate { animation: plate-on 700ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.rank-up > .stack { animation: fade 400ms 450ms both; }
+@keyframes plate-on { 0% { transform: translateX(110%) rotate(200deg); opacity: 0; } 70% { transform: translateX(-3%) rotate(-6deg); opacity: 1; } 100% { transform: none; } }

@@ -11,7 +11,8 @@ export async function ensureSeeded(): Promise<void> {
     const keys = new Set(existing.map((e) => e.key));
     const missing = LIBRARY.filter((e) => !ids.has(e.id) && !keys.has(e.key));
     if (missing.length) await db.exercises.bulkAdd(missing);
-    if (!(await db.settings.get('app'))) await db.settings.add(defaultSettings(Date.now()));
+    // Also fills in settings that did not exist when an older version or backup saved them.
+    await db.settings.put({ ...defaultSettings(Date.now()), ...(await db.settings.get('app')) });
   });
 }
 

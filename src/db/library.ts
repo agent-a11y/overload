@@ -38,6 +38,7 @@ const ROWS: Record<Equipment, Row[]> = {
     ['Barbell Preacher Curl', 'biceps', ['forearms'], ['EZ Bar Preacher Curl']],
     ['Reverse Barbell Curl', 'forearms', ['biceps'], ['Reverse Curl', 'EZ Bar Reverse Curl']],
     ['Skull Crusher', 'triceps', [], ['Skullcrushers', 'Lying Tricep Extension', 'EZ Bar Skull Crusher', 'Barbell Skull Crusher']],
+    ['JM Press', 'triceps', ['chest', 'front delts'], ['Barbell JM Press']],
     ['Barbell Wrist Curl', 'forearms', [], ['Wrist Curl']],
   ],
   dumbbell: [

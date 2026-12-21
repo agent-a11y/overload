@@ -1,0 +1,18 @@
+{
+  "unit": "lb",
+  "levels": ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"],
+  "lifts": [
+    {"id": "bench-press", "name": "Bench press", "group": "horizontal press", "names": ["Barbell Bench Press"], "men": [107, 154, 212, 280, 353], "women": [43, 72, 112, 159, 213]},
+    {"id": "incline-bench-press", "name": "Incline bench press", "group": "horizontal press", "names": ["Incline Barbell Bench Press"], "men": [96, 138, 190, 251, 317]},
+    {"id": "dumbbell-bench-press", "name": "Dumbbell bench press", "group": "horizontal press", "names": ["Dumbbell Bench Press"], "perDumbbell": true, "men": [37, 58, 85, 117, 153]},
+    {"id": "overhead-press", "name": "Overhead press", "group": "overhead press", "names": ["Barbell Overhead Press"], "men": [65, 97, 137, 185, 236], "women": [29, 47, 72, 102, 135]},
+    {"id": "squat", "name": "Squat", "group": "squat", "names": ["Barbell Back Squat"], "men": [141, 206, 287, 381, 483], "women": [65, 107, 161, 227, 300]},
+    {"id": "front-squat", "name": "Front squat", "group": "squat", "names": ["Barbell Front Squat"], "men": [120, 170, 232, 303, 379]},
+    {"id": "deadlift", "name": "Deadlift", "group": "hinge", "names": ["Barbell Deadlift"], "men": [176, 249, 340, 445, 558], "women": [91, 139, 200, 273, 352]},
+    {"id": "romanian-deadlift", "name": "Romanian deadlift", "group": "hinge", "names": ["Barbell Romanian Deadlift"], "men": [121, 185, 266, 361, 466]},
+    {"id": "hip-thrust", "name": "Hip thrust", "group": "hinge", "names": ["Barbell Hip Thrust"], "men": [84, 167, 284, 432, 603], "women": [66, 124, 205, 306, 421]},
+    {"id": "bent-over-row", "name": "Bent-over row", "group": "pull", "names": ["Barbell Row"], "men": [89, 133, 188, 253, 323], "women": [34, 58, 91, 130, 175]},
+    {"id": "pull-up", "name": "Pull-up", "group": "pull", "names": ["Pull-Up"], "addBodyweight": true, "men": [164, 199, 239, 284, 332]},
+    {"id": "jm-press", "name": "JM press", "group": null, "names": ["JM Press"], "men": [53, 92, 146, 212, 286]}
+  ]
+}

@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
   BodyweightEntry, Exercise, Photo, PlannedExercise, Program, ProgramDay,
-  Session, SessionEntry, SetLog, Settings,
+  Session, SessionEntry, SetLog, Settings, StoredRank,
 } from './types';
 
 export class OverloadDB extends Dexie {
@@ -15,6 +15,7 @@ export class OverloadDB extends Dexie {
   bodyweight!: EntityTable<BodyweightEntry, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
+  ranks!: EntityTable<StoredRank, 'id'>;
 
   constructor(name = 'overload') {
     super(name);
@@ -29,6 +30,7 @@ export class OverloadDB extends Dexie {
       bodyweight: 'id, &date',
       photos: 'id, date',
       settings: 'id',
+      ranks: 'id',
     });
   }
 }

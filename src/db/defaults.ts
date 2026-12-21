@@ -25,5 +25,8 @@ export function defaultSettings(now: number): Settings {
     volume: {},
     lastBackupAt: null,
     createdAt: now,
+    sex: null,
+    bodyweightExponent: 0.67,
+    referenceBodyweight: null,
   };
 }

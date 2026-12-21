@@ -6,6 +6,7 @@ import { DEFAULT_BAND } from '../db/defaults';
 import { recordSets, setsBetween } from '../db/stats';
 import type { Muscle } from '../db/types';
 import { averageOn, weeklyRate } from '../engine/bodyweight';
+import { tierOf } from '../engine/ranks';
 import { findRecords, recordFeed } from '../engine/records';
 import { weeklyVolume } from '../engine/volume';
 import { addDays, formatDate, localDate, weekStart } from '../lib/dates';
@@ -15,11 +16,13 @@ import { href } from '../router';
 import { BodyweightScreen } from './Bodyweight';
 import { PhotosScreen } from './Photos';
 import { describeRecord, RecordsScreen } from './Records';
+import { RanksScreen } from './Ranks';
 import { SessionsScreen } from './Sessions';
 import { VolumeScreen } from './Volume';
 
 export function ProgressScreen({ view }: { view: string }) {
   switch (view) {
+    case 'ranks': return <RanksScreen />;
     case 'volume': return <VolumeScreen />;
     case 'records': return <RecordsScreen />;
     case 'bodyweight': return <BodyweightScreen />;
@@ -42,6 +45,7 @@ function Hub() {
       record: recordFeed(findRecords(await recordSets()))[0],
       workouts: await db.sessions.where('status').equals('done').count(), last,
       photos: await db.photos.count(),
+      ranks: await db.ranks.toArray(),
     };
   });
   if (!data || !exercises) return null;
@@ -52,10 +56,14 @@ function Hub() {
   const average = latest && averageOn(data.weights, latest.date);
   const record = data.record && { ...describeRecord(data.record, exercises.get(data.record.set.exerciseId), units), name: exercises.get(data.record.set.exerciseId)?.name };
 
+  const overall = data.ranks.find((r) => r.id === 'overall')?.rating;
+  const ranked = data.ranks.filter((r) => r.id !== 'overall' && r.rating != null).length;
+
   const rows: [string, string, string][] = [
+    ['ranks', 'Strength ranks', overall != null ? `${tierOf(overall)} overall, ${overall}` : ranked ? `${plural(ranked, 'lift')} ranked` : 'Not ranked yet'],
     ['volume', 'Weekly sets', data.sets ? `${plural(data.sets, 'set')} this week, ${plural(onTarget, 'muscle')} on target` : 'Nothing logged this week yet'],
     ['records', 'Records', record ? `${record.name}: ${record.title}` : 'None yet'],
-    ['bodyweight', 'Bodyweight', average ? `${toDisplay(average, units).toFixed(1)} ${units} average${rate == null ? '' : `, ${rate > 0 ? 'up' : 'down'} ${toDisplay(Math.abs(rate), units).toFixed(1)} a week`}` : 'No entries yet'],
+    ['bodyweight', 'Bodyweight', average ? `${toDisplay(average, units).toFixed(1)} ${units} average${rate == null ? '' : Math.abs(rate) < 0.05 ? ', holding steady' : `, ${rate > 0 ? 'up' : 'down'} ${toDisplay(Math.abs(rate), units).toFixed(1)} a week`}` : 'No entries yet'],
     ['photos', 'Progress photos', data.photos ? plural(data.photos, 'photo') : 'None yet'],
     ['workouts', 'Workouts', data.last ? `${data.workouts} logged, last on ${formatDate(data.last.date)}` : 'None yet'],
   ];

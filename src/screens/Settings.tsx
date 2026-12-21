@@ -6,9 +6,11 @@ import { useSettings } from '../components/hooks';
 import { DEFAULT_BAND, UNIT_DEFAULTS } from '../db/defaults';
 import { changeUnits, updateSettings } from '../db/setup';
 import { EQUIPMENT, MUSCLES } from '../db/types';
-import { round2 } from '../lib/units';
+import { REFERENCE } from '../engine/ranks';
+import { fromDisplay, round2, toDisplay } from '../lib/units';
 import { href } from '../router';
 
+const round1 = (n: number) => Math.round(n * 10) / 10;
 const COMMON_PLATES = { lb: [55, 45, 35, 25, 15, 10, 5, 2.5, 1.25], kg: [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5] };
 
 export function SettingsScreen() {
@@ -61,6 +63,20 @@ export function SettingsScreen() {
           <NumberRow title="Default rest" note="Used when the program gives none" unit="s" min={0} max={900} value={settings.defaultRest} onCommit={(defaultRest) => updateSettings({ defaultRest })} />
           <NumberRow title="After warm-up sets" unit="s" min={0} max={900} value={settings.warmupRest} onCommit={(warmupRest) => updateSettings({ warmupRest })} />
         </div>
+      </section>
+
+      <section className="section">
+        <header><h2>Strength ranks</h2></header>
+        <div className="list">
+          <div className="item"><span className="grow"><h3>Sex</h3><span className="dim small">Picks the standards</span></span>
+            <Segmented label="Sex" value={settings.sex ?? ''} options={[['men', 'Men'], ['women', 'Women']] as const} onChange={(sex) => { if (sex) void updateSettings({ sex }); }} />
+          </div>
+          <div className="item"><span className="grow"><h3>Bodyweight exponent</h3><span className="dim small">0 ignores bodyweight, 1 is pound for pound</span></span>
+            <NumberInput label="Bodyweight exponent" max={1} value={settings.bodyweightExponent} onCommit={(bodyweightExponent) => updateSettings({ bodyweightExponent })} /><span className="unit" /></div>
+          <NumberRow title="Reference bodyweight" note="At this weight nothing is adjusted" unit={units} min={units === 'lb' ? 80 : 36} max={units === 'lb' ? 400 : 180}
+            value={round1(toDisplay(settings.referenceBodyweight ?? REFERENCE[settings.sex ?? 'men'], units))} onCommit={(v) => updateSettings({ referenceBodyweight: fromDisplay(v, units) })} />
+        </div>
+        <button className="text-btn" onClick={() => updateSettings({ bodyweightExponent: 0.67, referenceBodyweight: null })}>Reset to the standard adjustment</button>
       </section>
 
       <section className="section">
