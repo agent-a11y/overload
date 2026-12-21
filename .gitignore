@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+*.local
+# Personal program files stay on this computer.
+import-samples/*
+!import-samples/README.md

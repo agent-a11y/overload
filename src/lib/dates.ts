@@ -1,0 +1,33 @@
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The calendar day on this phone, as YYYY-MM-DD. */
+export function localDate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Noon avoids every daylight saving edge. */
+export function parseDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, 12);
+}
+
+export function addDays(iso: string, days: number): string {
+  const d = parseDate(iso);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+
+export function weekStart(iso: string): string {
+  return addDays(iso, -((parseDate(iso).getDay() + 6) % 7));
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86_400_000);
+}
+
+export function formatDate(iso: string, style: 'short' | 'long' = 'short'): string {
+  return parseDate(iso).toLocaleDateString(
+    undefined,
+    style === 'short' ? { month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' },
+  );
+}
