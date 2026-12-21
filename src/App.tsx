@@ -2,10 +2,14 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Icon, Toaster, type IconName } from './components/ui';
 import { href, useRoute } from './router';
+import { DayScreen } from './screens/Day';
 import { ExercisesScreen } from './screens/Exercises';
+import { FinishScreen } from './screens/Finish';
 import { ImportScreen } from './screens/Import';
 import { ProgramScreen } from './screens/Program';
 import { SettingsScreen } from './screens/Settings';
+import { TodayScreen } from './screens/Today';
+import { WorkoutScreen } from './screens/Workout';
 
 const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = [
   { path: '', label: 'Today', icon: 'today', owns: ['', 'day'] },
@@ -15,13 +19,16 @@ const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = 
 ];
 
 function screenFor(route: string[]): ReactNode {
-  const [name = ''] = route;
+  const [name = '', id = '', extra = ''] = route;
   switch (name) {
+    case 'day': return <DayScreen dayId={id} week={Number(extra)} />;
+    case 'workout': return <WorkoutScreen />;
+    case 'finish': return <FinishScreen sessionId={id} />;
     case 'program': return <ProgramScreen />;
     case 'import': return <ImportScreen />;
     case 'settings': return <SettingsScreen />;
     case 'exercises': return <ExercisesScreen />;
-    default: return <main className="screen"><h1>Overload</h1></main>;
+    default: return <TodayScreen />;
   }
 }
 

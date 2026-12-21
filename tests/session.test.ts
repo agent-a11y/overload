@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { db } from '../src/db/db';
+import { ensureSeeded, updateSettings } from '../src/db/setup';
+import { saveProgram } from '../src/import/save';
+import { parseSheets } from '../src/import/spreadsheet';
+import * as w from '../src/workout/session';
+
+const HEAD = ['Week', 'Day', 'Exercise', 'Sets', 'Reps', 'Rest', 'Superset', 'Notes'];
+let day = ''; let programId = '';
+const T = 1_000_000;
+
+beforeEach(async () => {
+  await db.delete(); await db.open(); await ensureSeeded();
+  programId = await saveProgram(parseSheets([{ name: 's', rows: [
+    HEAD,
+    [1, 'Day 1 - Push', 'Bench Press', 3, '8-12', 120, 'SS1'],
+    [1, 'Day 1 - Push', 'Lateral Raise', 2, '10-15', 60, 'SS1'],
+    [1, 'Day 1 - Push', 'Tricep Pushdown', 2, '10-15', '', '', 'Drop set on the last set'],
+    [1, 'Day 2 - Pull', 'Pull Up', 2, 'AMRAP', 90],
+  ] }], 'P'), { resolutions: new Map(), startDate: '2026-12-21' });
+  day = (await db.programDays.where({ programId }).sortBy('order'))[0]!.id;
+});
+
+const start = () => w.startSession({ dayId: day, week: 1, lowEnergy: false, now: T });
+const entries = async (sid: string) => (await db.entries.where({ sessionId: sid }).sortBy('order'));
+const rows = async (entryId: string) => (await db.sets.where({ entryId }).sortBy('order'));
+/** Working sets of the nth exercise, ignoring any warm-ups. */
+const working = async (sid: string, n: number) => (await rows((await entries(sid))[n]!.id)).filter((s) => s.type === 'working');
+const timer = async (sid: string) => (await db.sessions.get(sid))!.timer;
+
+describe('starting', () => {
+  test('copies the plan, with a row for every set', async () => {
+    const sid = await start();
+    const e = await entries(sid);
+    expect(e.map((x) => [x.exerciseId, x.rest, x.superset])).toEqual([
+      ['lib-barbell-bench-press', 120, 'SS1'], ['lib-dumbbell-lateral-raise', 60, 'SS1'], ['lib-tricep-pushdown', 90, null],
+    ]);
+    expect((await working(sid, 0)).map((s) => [s.setNumber, s.at])).toEqual([[1, null], [2, null], [3, null]]);
+    expect(await db.sessions.get(sid)).toMatchObject({ status: 'active', dayLabel: 'Day 1 - Push', week: 1, programName: 'P', deload: false, lowEnergy: false });
+  });
+  test('a flagged exercise gets drops chained to its last set only', async () => {
+    const sid = await start();
+    const all = await rows((await entries(sid))[2]!.id);
+    const last = all.filter((s) => s.type === 'working').at(-1)!;
+    expect(all.filter((s) => s.type === 'drop').map((s) => s.parentId)).toEqual([last.id, last.id]);
+  });
+  test('only one workout can be open: starting again returns the open one', async () => {
+    const sid = await start();
+    expect(await start()).toBe(sid);
+    expect(await db.sessions.count()).toBe(1);
+  });
+  test('an unfinished workout is found again after the app closes', async () => {
+    const sid = await start();
+    const s = (await working(sid, 0))[0]!;
+    await w.logSet(s.id, { weight: 135, reps: 8 }, T + 60_000);
+    db.close(); await db.open();
+    expect((await w.activeSession())?.id).toBe(sid);
+    expect(await db.sets.get(s.id)).toMatchObject({ weight: 135, reps: 8, at: T + 60_000 });
+    expect((await timer(sid))).toBeNull();
+  });
+});
+
+describe('logging', () => {
+  test('starts the rest timer with a stored end time, after the superset round only', async () => {
+    const sid = await start();
+    const [bench, raise] = [(await working(sid, 0))[0]!, (await working(sid, 1))[0]!];
+    await w.logSet(bench.id, { weight: 135, reps: 8 }, T);
+    expect(await timer(sid)).toBeNull();
+    await w.logSet(raise.id, { weight: 20, reps: 12 }, T + 5000);
+    expect(await timer(sid)).toEqual({ startedAt: T + 5000, endsAt: T + 65_000, setId: raise.id });
+  });
+  test('refuses a set with no weight or no reps', async () => {
+    const sid = await start();
+    const s = (await working(sid, 0))[0]!;
+    await expect(w.logSet(s.id, { weight: null, reps: 8 }, T)).rejects.toThrow(/weight/i);
+    await expect(w.logSet(s.id, { weight: 100, reps: 0 }, T)).rejects.toThrow(/reps/i);
+    expect((await db.sets.get(s.id))!.at).toBeNull();
+  });
+  test('a weight you enter carries to the sets that follow, not the ones already logged', async () => {
+    const sid = await start();
+    const [s1, s2, s3] = await working(sid, 0);
+    await w.logSet(s1!.id, { weight: 135, reps: 8 }, T);
+    expect((await working(sid, 0)).map((s) => s.weight)).toEqual([135, 135, 135]);
+    await w.logSet(s2!.id, { weight: 145, reps: 8 }, T);
+    expect((await working(sid, 0)).map((s) => s.weight)).toEqual([135, 145, 145]);
+    await w.editSet(s3!.id, { weight: 140, reps: 9 });
+    expect((await working(sid, 0)).map((s) => s.weight)).toEqual([135, 145, 140]);
+  });
+  test('drops follow the weight of their set, 20% lighter each time', async () => {
+    const sid = await start();
+    const last = (await working(sid, 2)).at(-1)!;
+    await w.editSet(last.id, { weight: 50, reps: 12 });
+    expect((await rows(last.entryId)).filter((s) => s.type === 'drop').map((s) => s.weight)).toEqual([40, 30]);
+  });
+  test('undoing a set clears it and the rest it started', async () => {
+    const sid = await start();
+    const push = (await working(sid, 2))[0]!;
+    await w.logSet(push.id, { weight: 50, reps: 12 }, T);
+    expect(await timer(sid)).not.toBeNull();
+    await w.unlogSet(push.id);
+    expect((await db.sets.get(push.id))!.at).toBeNull();
+    expect(await timer(sid)).toBeNull();
+  });
+  test('correcting a logged set keeps its time and does not restart rest', async () => {
+    const sid = await start();
+    const push = (await working(sid, 2))[0]!;
+    await w.logSet(push.id, { weight: 50, reps: 12 }, T);
+    await w.clearRest(sid);
+    await w.editSet(push.id, { weight: 55, reps: 11 });
+    expect(await db.sets.get(push.id)).toMatchObject({ weight: 55, reps: 11, at: T });
+    expect(await timer(sid)).toBeNull();
+  });
+});
+
+describe('rest controls', () => {
+  test('moves the end time by 15 seconds, and never before now', async () => {
+    const sid = await start();
+    const push = (await working(sid, 2))[0]!;
+    await w.logSet(push.id, { weight: 50, reps: 12 }, T);
+    await w.adjustRest(sid, 15, T + 1000);
+    expect((await timer(sid))!.endsAt).toBe(T + 105_000);
+    await w.adjustRest(sid, -15, T + 100_000);
+    expect((await timer(sid))!.endsAt).toBe(T + 100_000);
+  });
+  test('+15 after rest has ended starts 15 fresh seconds', async () => {
+    const sid = await start();
+    const push = (await working(sid, 2))[0]!;
+    await w.logSet(push.id, { weight: 50, reps: 12 }, T);
+    await w.adjustRest(sid, 15, T + 200_000);
+    expect((await timer(sid))!.endsAt).toBe(T + 215_000);
+  });
+});
+
+describe('changing the workout', () => {
+  test('adding and removing sets keeps the numbering right', async () => {
+    const sid = await start();
+    const e = (await entries(sid))[0]!;
+    await w.addSet(e.id);
+    expect((await working(sid, 0)).map((s) => s.setNumber)).toEqual([1, 2, 3, 4]);
+    expect((await db.entries.get(e.id))!.plannedSets).toBe(4);
+    await w.removeSet((await working(sid, 0))[1]!.id);
+    expect((await working(sid, 0)).map((s) => s.setNumber)).toEqual([1, 2, 3]);
+    expect((await db.entries.get(e.id))!.plannedSets).toBe(3);
+  });
+  test('removing a set removes its drops', async () => {
+    const sid = await start();
+    const last = (await working(sid, 2)).at(-1)!;
+    await w.removeSet(last.id);
+    expect((await rows(last.entryId)).some((s) => s.type === 'drop')).toBe(false);
+  });
+  test('any set can become a drop set and back', async () => {
+    const sid = await start();
+    const s = (await working(sid, 0))[2]!;
+    await w.toggleDrop(s.id);
+    expect((await rows(s.entryId)).filter((x) => x.parentId === s.id)).toHaveLength(2);
+    await w.toggleDrop(s.id);
+    expect((await rows(s.entryId)).filter((x) => x.parentId === s.id)).toHaveLength(0);
+  });
+  test('moving an exercise takes its superset partner along', async () => {
+    const sid = await start();
+    await w.moveEntry((await entries(sid))[0]!.id, 1);
+    expect((await entries(sid)).map((e) => e.exerciseId)).toEqual(['lib-tricep-pushdown', 'lib-barbell-bench-press', 'lib-dumbbell-lateral-raise']);
+    await w.moveEntry((await entries(sid))[0]!.id, -1);
+    expect((await entries(sid))[0]!.exerciseId).toBe('lib-tricep-pushdown');
+  });
+  test('an added exercise goes last with three sets', async () => {
+    const sid = await start();
+    await w.addExercise(sid, 'lib-face-pull');
+    const e = (await entries(sid)).at(-1)!;
+    expect(e).toMatchObject({ exerciseId: 'lib-face-pull', superset: null, plannedSets: 3, repMin: 8, repMax: 12 });
+    expect(await rows(e.id)).toHaveLength(3);
+  });
+  test('reps in reserve are saved on the last working set, or skipped', async () => {
+    const sid = await start();
+    const e = (await entries(sid))[0]!;
+    for (const s of await working(sid, 0)) await w.logSet(s.id, { weight: 100, reps: 8 }, T);
+    await w.answerRir(e.id, 2);
+    expect((await working(sid, 0)).map((s) => s.rir)).toEqual([null, null, 2]);
+    expect((await db.entries.get(e.id))!.rirDone).toBe(true);
+    const f = (await entries(sid))[1]!;
+    await w.answerRir(f.id, null);
+    expect((await db.entries.get(f.id))!.rirDone).toBe(true);
+  });
+});
+
+describe('finishing', () => {
+  test('keeps only logged sets, records the end and stops the timer', async () => {
+    const sid = await start();
+    await w.logSet((await working(sid, 2))[0]!.id, { weight: 50, reps: 12 }, T);
+    await w.finishSession(sid, T + 3_600_000);
+    expect(await db.sessions.get(sid)).toMatchObject({ status: 'done', endedAt: T + 3_600_000, timer: null });
+    expect(await db.sets.where({ sessionId: sid }).count()).toBe(1);
+    expect((await entries(sid)).map((e) => e.exerciseId)).toEqual(['lib-tricep-pushdown']);
+    expect((await entries(sid))[0]!.plannedSets).toBe(2);
+    expect(await w.activeSession()).toBeUndefined();
+  });
+  test('moves the program on when the week’s last open day is finished', async () => {
+    const days = await db.programDays.where({ programId }).sortBy('order');
+    for (const d of days) {
+      const sid = await w.startSession({ dayId: d.id, week: 1, lowEnergy: false, now: Date.now() + 10 });
+      await w.logSet((await working(sid, 0))[0]!.id, { weight: 50, reps: 8 }, T);
+      await w.finishSession(sid, Date.now() + 1000);
+    }
+    // One week long, so finishing it completes the program and stays on week 1.
+    expect((await db.programs.get(programId))!.currentWeek).toBe(1);
+    await db.programs.update(programId, { weeks: 0, repeating: true, runStartedAt: Date.now() + 5000 });
+    for (const d of days) {
+      const sid = await w.startSession({ dayId: d.id, week: 1, lowEnergy: false, now: Date.now() + 6000 });
+      await w.logSet((await working(sid, 0))[0]!.id, { weight: 50, reps: 8 }, T);
+      await w.finishSession(sid, Date.now() + 7000);
+    }
+    expect((await db.programs.get(programId))!.currentWeek).toBe(2);
+  });
+  test('discarding removes every trace', async () => {
+    const sid = await start();
+    await w.discardSession(sid);
+    expect([await db.sessions.count(), await db.entries.count(), await db.sets.count()]).toEqual([0, 0, 0]);
+  });
+});
+
+test('kilogram settings round drops to kilogram steps', async () => {
+  await updateSettings({ units: 'kg', increments: { barbell: 2.5, dumbbell: 2.5, machine: 2.5, cable: 2.5, bodyweight: 2.5 } });
+  const sid = await start();
+  const last = (await working(sid, 2)).at(-1)!;
+  await w.editSet(last.id, { weight: 25 * 2.2046226218, reps: 12 });
+  const kg = (await rows(last.entryId)).filter((s) => s.type === 'drop').map((s) => Math.round((s.weight! / 2.2046226218) * 100) / 100);
+  expect(kg).toEqual([20, 15]);
+});
