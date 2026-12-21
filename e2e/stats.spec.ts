@@ -69,3 +69,21 @@ test('photos are stored, compared and exported on their own', async ({ page }) =
   await page.locator('label', { hasText: 'Bring back photos' }).locator('input').setInputFiles(await zip.path().then(async (p) => ({ name: 'x.zip', mimeType: 'application/zip', buffer: (await import('node:fs')).readFileSync(p) })));
   await expect(page.getByText('You already have all of those')).toBeVisible();
 });
+
+test('a number typed the instant the box appears is not wiped', async ({ page }) => {
+  // Slow phones and test machines can deliver input before React has finished settling the new screen.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const box = document.querySelector<HTMLInputElement>('.weigh-in');
+      if (!box) return;
+      observer.disconnect();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, '172.4');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('./#/progress/bodyweight');
+  const input = page.getByRole('textbox', { name: 'Bodyweight in lb' });
+  await expect(input).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(input).toHaveValue('172.4');
+});

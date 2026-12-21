@@ -103,7 +103,10 @@ export function NumberInput({ value, onCommit, label, min = 0, max = 9999, place
   value: number | null; onCommit: (v: number) => void; label: string; min?: number; max?: number; placeholder?: string; className?: string;
 }) {
   const [text, setText] = useState(value == null ? '' : String(value));
-  useEffect(() => setText(value == null ? '' : String(value)), [value]);
+  // Follow the stored value when it changes. Not an effect: one would also run just after the box
+  // appears and could wipe what was typed in that moment.
+  const [shown, setShown] = useState(value);
+  if (value !== shown) { setShown(value); setText(value == null ? '' : String(value)); }
   const commit = () => {
     const n = Number(text.replace(',', '.'));
     if (text.trim() && Number.isFinite(n) && n >= min && n <= max) onCommit(n);
