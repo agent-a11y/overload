@@ -99,3 +99,21 @@ test('the tone plays when rest ends, and the screen lock is held and taken again
   await page.clock.runFor(30_000);
   expect((await seen()).beeps).toBe(3);
 });
+
+test('finishing the instant a set is saved never offers to discard it', async ({ page }) => {
+  await importProgram(page, 'samples/push-pull-legs.json');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await dock(page).getByRole('button', { name: 'Enter' }).click();
+  const sheet = page.getByRole('dialog');
+  for (const key of '135') await sheet.getByRole('button', { name: key, exact: true }).click();
+  // Tap Finish as soon as the sheet leaves the page, before the screen has caught up.
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (document.querySelector('dialog')) return;
+      observer.disconnect();
+      document.querySelector<HTMLButtonElement>('.finish')!.click();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await sheet.getByRole('button', { name: 'Log set' }).click();
+  await expect(page.getByRole('dialog', { name: 'Finish now?' })).toBeVisible();
+});

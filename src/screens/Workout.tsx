@@ -6,6 +6,7 @@ import { ExerciseSheet } from '../components/ExerciseSheet';
 import { SetSheet } from '../components/SetSheet';
 import { Confirm, Icon, toast } from '../components/ui';
 import { useExercises, useNow, useSettings } from '../components/hooks';
+import { db } from '../db/db';
 import type { SetLog } from '../db/types';
 import { plural } from '../lib/format';
 import { splitDayLabel } from '../engine/program';
@@ -66,6 +67,16 @@ export function WorkoutScreen() {
     void logSet(s.id, { weight: s.weight, reps: s.reps }).catch((e: Error) => toast(e.message));
   };
   const toggle = (s: SetLog) => (s.at == null ? log(s) : void unlogSet(s.id));
+  /** Asks the log, not the screen, which can be a moment behind a set that was just saved. */
+  const requestFinish = async () => {
+    const [allEntries, allSets] = await Promise.all([
+      db.entries.where({ sessionId: session.id }).toArray(),
+      db.sets.where({ sessionId: session.id }).toArray(),
+    ]);
+    if (!allSets.some((s) => s.at != null)) setEnding('discard');
+    else if (openSets(allEntries, allSets).some((s) => s.type !== 'warmup')) setEnding('finish');
+    else await finish();
+  };
   const finish = async () => { await finishSession(session.id); replace('finish', session.id); };
 
   return (
@@ -73,7 +84,7 @@ export function WorkoutScreen() {
       <header className="workout-head">
         <Clock startedAt={session.startedAt} />
         <div className="grow"><span className="dim small clip">{[kicker, session.lowEnergy && 'Low energy', session.deload && 'Deload', wake === 'off' && 'Screen may sleep'].filter(Boolean).join(' · ')}</span><h3 className="clip">{title}</h3></div>
-        <button className="btn finish" onClick={() => (logged === 0 ? setEnding('discard') : left > 0 ? setEnding('finish') : void finish())}>Finish</button>
+        <button className="btn finish" onClick={requestFinish}>Finish</button>
       </header>
       <main className="workout">
         {blocks(entries).map((block) => {

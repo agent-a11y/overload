@@ -18,3 +18,11 @@ export async function enterWeight(page: Page, weight: string) {
   await sheet.getByRole('button', { name: 'Log set' }).click();
   await expect(sheet).toBeHidden();
 }
+
+/** Logs the next set from the dock and waits until the screen shows it, as a person would. */
+export async function logNext(page: Page) {
+  const done = page.locator('.log[aria-pressed="true"]');
+  const before = await done.count();
+  await dock(page).getByRole('button', { name: 'Log set' }).click();
+  await expect(done).toHaveCount(before + 1);
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dock, enterWeight, importProgram } from './helpers';
+import { dock, enterWeight, importProgram, logNext } from './helpers';
 
 test('import the sample, log a superset, see the timer start, finish', async ({ page }) => {
   const errors: string[] = [];
@@ -28,7 +28,7 @@ test('import the sample, log a superset, see the timer start, finish', async ({ 
   await expect(timer).toBeHidden();
 
   // The rest of the superset, one tap each.
-  for (let i = 0; i < 6; i++) await dock(page).getByRole('button', { name: 'Log set' }).click();
+  for (let i = 0; i < 6; i++) await logNext(page);
   await dock(page).getByRole('button', { name: '2', exact: true }).click();
   await dock(page).getByRole('button', { name: '3', exact: true }).click();
   await expect(dock(page).getByRole('group', { name: 'Reps in reserve' })).toBeHidden();
