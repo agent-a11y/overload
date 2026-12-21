@@ -16,7 +16,7 @@ test('a record is flagged live, listed on the finish screen and in the feed', as
   await importProgram(page, 'samples/push-pull-legs.json');
   const row = page.getByRole('article', { name: 'Barbell Row' });
   const pull = async () => { await page.goto('./#/program'); await page.getByRole('link', { name: /Day 2 - Pull/ }).click(); await page.getByRole('button', { name: 'Start workout' }).click(); };
-  const finish = async () => { await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.getByRole('button', { name: 'Finish workout' }).click(); };
+  const finish = async () => { await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.getByRole('button', { name: 'Finish workout' }).click(); await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible(); };
 
   await pull();
   await typeAndLog(page, '135', () => dock(page).getByRole('button', { name: 'Enter' }).click());

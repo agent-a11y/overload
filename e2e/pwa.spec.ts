@@ -41,12 +41,14 @@ test('meets the install requirements', async ({}, info) => {
 
 test('offers an update when a new version is deployed, and applies it', async ({ page }, info) => {
   const dist = info.outputPath('dist');
+  const port = String(4200 + info.parallelIndex);
+  const url = `http://localhost:${port}/overload/`;
   cpSync('dist', dist, { recursive: true });
   let server: ChildProcess | undefined;
   try {
-    server = spawn('node', ['scripts/serve-dist.mjs'], { env: { ...process.env, DIST: dist, PORT: '4199' } });
-    await expect.poll(() => fetch('http://localhost:4199/overload/').then((r) => r.status, () => 0)).toBe(200);
-    await page.goto('http://localhost:4199/overload/');
+    server = spawn('node', ['scripts/serve-dist.mjs'], { env: { ...process.env, DIST: dist, PORT: port } });
+    await expect.poll(() => fetch(url).then((r) => r.status, () => 0)).toBe(200);
+    await page.goto(url);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload();
     await expect(page.getByText('Update available')).toBeHidden();
