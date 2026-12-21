@@ -30,6 +30,19 @@ describe('samples/', () => {
   });
 });
 
+describe('files that are not programs', () => {
+  const zip = new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]).buffer;
+  const text = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+  test('a Numbers file says how to export it', async () => {
+    await expect(readProgram('My Plan.numbers', zip)).rejects.toThrow(/Numbers.*Excel/);
+  });
+  test('any other file gets a reason, not a crash', async () => {
+    await expect(readProgram('notes.md', text('# My plan\n\nBench, squat'))).rejects.toThrow(/No workout table/);
+    await expect(readProgram('report.docx', zip)).rejects.toThrow(/could not be opened/);
+    await expect(readProgram('photo.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]).buffer)).rejects.toThrow(/No workout table/);
+  });
+});
+
 const own = readdirSync('import-samples').filter((f) => /\.(xlsx|csv|json)$/i.test(f) && !f.startsWith('~$'));
 describe.skipIf(!own.length)('import-samples/ (your own files)', () => {
   test.each(own)('%s imports with every row readable', async (file) => {

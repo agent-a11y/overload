@@ -35,7 +35,8 @@ export function ImportScreen() {
       </div>
       <label className="btn primary big">
         Choose a file
-        <input className="sr" type="file" accept=".xlsx,.csv,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        {/* No accept filter: iPhones grey out good files when a listed type is one they do not know. The contents are checked instead. */}
+        <input className="sr" type="file"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f.name, f.arrayBuffer()); e.target.value = ''; }} />
       </label>
       {error && <div className="card pad" role="alert"><h3 className="red">That file did not import</h3><p>{error}</p></div>}

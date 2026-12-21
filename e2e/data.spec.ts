@@ -57,3 +57,18 @@ test('the reminder shows on the home screen after 14 days', async ({ page }) => 
   await page.goto('./#/');
   await expect(page.getByText('You have 15 days of training with no copy.')).toBeVisible();
 });
+
+test('no file picker hides files, because iPhones grey out types they do not recognise', async ({ page }) => {
+  for (const route of ['import', 'settings', 'progress/photos']) {
+    await page.goto(`./#/${route}`);
+    const pickers = page.locator('input[type=file]:not([accept^="image"])');
+    await expect(pickers).toHaveCount(1);
+    await expect(pickers).not.toHaveAttribute('accept');
+  }
+});
+
+test('a wrong file explains itself', async ({ page }) => {
+  await page.goto('./#/import');
+  await page.locator('input[type=file]').setInputFiles({ name: 'plan.md', mimeType: 'text/markdown', buffer: Buffer.from('# My plan') });
+  await expect(page.getByRole('alert')).toContainText('No workout table was found');
+});

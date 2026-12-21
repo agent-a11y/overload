@@ -73,7 +73,7 @@ const MUSCLE_WORDS: [RegExp, Muscle][] = [
   [/calf|calves/, 'calves'],
   [/adduct/, 'adductors'],
   [/glute|hip thrust|abduct|kickback.*(glute|hip)/, 'glutes'],
-  [/squat|lunge|leg press|leg extension|quad|step.?up|sissy/, 'quads'],
+  [/squat|lunge|leg press|leg extension|quad|step.?up|sissy|jump/, 'quads'],
   [/crunch|sit.?up|plank|\babs?\b|leg raise|knee raise|woodchop|rollout|oblique/, 'abs'],
   [/wrist|forearm|farmer|grip hold/, 'forearms'],
   [/rear delt|reverse fly|reverse pec|face.?pull/, 'rear delts'],
@@ -89,10 +89,10 @@ const MUSCLE_WORDS: [RegExp, Muscle][] = [
 ];
 
 const EQUIPMENT_WORDS: [RegExp, Equipment][] = [
-  [/\bsmith\b|machine|hammer strength|pec.?deck|leg press|leg curl|leg extension|hack squat|assisted/, 'machine'],
+  [/\bsmith\b|machine|hammer strength|pec.?deck|leg press|leg curl|leg extension|hack squat|assisted|landmine/, 'machine'],
   [/cable|rope|push.?down|press.?down|pull.?down|face.?pull/, 'cable'],
   [/dumbbell|\bdbs?\b|kettlebell|\bkb\b|goblet|arnold/, 'dumbbell'],
-  [/body.?weight|\bbw\b|push.?up|pull.?up|chin.?up|dips?\b|plank|crunch|sit.?up|leg raise|knee raise/, 'bodyweight'],
+  [/body.?weight|\bbw\b|push.?up|pull.?up|chin.?up|dips?\b|plank|crunch|sit.?up|leg raise|knee raise|jump/, 'bodyweight'],
 ];
 
 /** A starting answer for the muscle and equipment question. The user confirms it. */

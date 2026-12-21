@@ -100,6 +100,8 @@ const ROWS: Record<Equipment, Row[]> = {
     ['Reverse Pec Deck', 'rear delts', ['upper back'], ['Machine Rear Delt Fly', 'Reverse Pec Deck Fly', 'Rear Delt Machine', 'Reverse Machine Fly']],
     ['Machine Row', 'upper back', ['lats', 'biceps'], ['Seated Machine Row', 'Hammer Strength Row']],
     ['Chest-Supported Machine Row', 'upper back', ['lats', 'biceps', 'rear delts'], ['Chest Supported T-Bar Row']],
+    // Loaded at one end of the bar, so it is not a barbell lift for plate maths.
+    ['Meadows Row', 'upper back', ['lats', 'biceps', 'rear delts'], ['Landmine Meadows Row', 'One Arm Landmine Row', 'Single Arm Landmine Row']],
     ['High Row Machine', 'lats', ['upper back', 'biceps'], ['Hammer Strength High Row', 'High Row']],
     ['Machine Lat Pulldown', 'lats', ['biceps', 'upper back'], ['Hammer Strength Lat Pulldown', 'Plate Loaded Lat Pulldown']],
     ['Machine Pullover', 'lats', ['chest'], ['Lat Pullover Machine']],
@@ -184,6 +186,7 @@ const ROWS: Record<Equipment, Row[]> = {
     ['Nordic Curl', 'hamstrings', [], ['Nordic Hamstring Curl']],
     ['Glute-Ham Raise', 'hamstrings', ['glutes', 'lower back']],
     ['Bodyweight Squat', 'quads', ['glutes'], ['Air Squat']],
+    ['Box Jump', 'quads', ['glutes', 'calves']],
     ['Sissy Squat', 'quads', []],
     ['Single-Leg Calf Raise', 'calves', [], ['Bodyweight Calf Raise', 'Single Leg Bodyweight Calf Raise']],
   ],

@@ -61,6 +61,11 @@ describe('ExerciseIndex', () => {
   ])('finds %s as %s', (input, expected) => {
     expect(index.find(input)?.name).toBe(expected);
   });
+  test('knows landmine rows and jumps, and does not treat them as a loaded barbell', () => {
+    // A landmine is loaded at one end, so bar weight and plates per side would both be wrong.
+    expect(index.find('Meadows Row')).toMatchObject({ equipment: 'machine', primary: index.find('T-Bar Row')!.primary });
+    expect(index.find('Box Jumps')).toMatchObject({ equipment: 'bodyweight', primary: 'quads' });
+  });
   test('never guesses: a near miss is unknown', () => {
     expect(index.find('Bench Pres')).toBeUndefined();
     expect(index.find('Reverse Zottman Hammer Thing')).toBeUndefined();
@@ -71,6 +76,8 @@ describe('guessDetails', () => {
   test('reads equipment and muscle from the words in the name', () => {
     expect(guessDetails('Cable Kneeling Lat Prayer')).toMatchObject({ equipment: 'cable', primary: 'lats' });
     expect(guessDetails('Smith Machine Hack Squat Thing')).toMatchObject({ equipment: 'machine', primary: 'quads' });
+    expect(guessDetails('Seated Broad Jump')).toMatchObject({ equipment: 'bodyweight', primary: 'quads' });
+    expect(guessDetails('Half-Kneeling Landmine Press')).toMatchObject({ equipment: 'machine', primary: 'front delts' });
     expect(guessDetails('DB Spider Curl Variation')).toMatchObject({ equipment: 'dumbbell', primary: 'biceps' });
   });
 });

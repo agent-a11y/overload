@@ -62,7 +62,7 @@ export function PhotosScreen() {
         <p className="dim small">Photos stay on this phone and are not part of the normal backup. Export them on their own.</p>
         {photos.length > 0 && <ShareButton build={async () => new File([zipPhotos(await db.photos.toArray()) as BlobPart], `overload-photos-${localDate()}.zip`, { type: 'application/zip' })}><Icon name="share" />Export {plural(photos.length, 'photo')} as a zip</ShareButton>}
         <label className="btn">Bring back photos from a zip
-          <input className="sr" type="file" accept=".zip,application/zip" onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} /></label>
+          <input className="sr" type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} /></label>
       </section>
 
       {open && (

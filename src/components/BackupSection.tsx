@@ -56,7 +56,7 @@ export function BackupSection() {
       <p className="dim small">Everything lives on this phone only. Save a backup to Files or send it to yourself.</p>
       <BackupButton className="btn primary wide"><Icon name="share" />Back up now</BackupButton>
       <label className="btn wide">Restore a backup
-        <input className="sr" type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
+        <input className="sr" type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} /></label>
       <ShareButton build={async () => new File([await buildCsv()], `overload-sets-${localDate()}.csv`, { type: 'text/csv' })}>Export every set as CSV</ShareButton>
       {pending && (
         <Confirm danger title="Replace everything with this backup?"

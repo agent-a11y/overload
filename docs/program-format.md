@@ -19,7 +19,7 @@ Overload imports programs from a JSON file. Any tool can write this format. It i
             { "name": "Barbell Bench Press", "sets": 4, "reps": "5-8", "rest": 150, "superset": "SS1" },
             { "name": "Barbell Row", "sets": 4, "reps": "5-8", "rest": 150, "superset": "SS1", "notes": "Pause at the chest" },
             { "name": "Machine Lateral Raise", "sets": 3, "reps": "12-15", "rest": 60, "dropSet": true },
-            { "name": "Meadows Row", "sets": 3, "reps": 10, "rest": 90, "optional": true }
+            { "name": "Kelso Row", "sets": 3, "reps": 10, "rest": 90, "optional": true }
           ]
         },
         {
@@ -43,7 +43,7 @@ Overload imports programs from a JSON file. Any tool can write this format. It i
     }
   ],
   "exercises": [
-    { "name": "Meadows Row", "muscle": "lats", "secondary": ["upper back", "biceps"], "equipment": "barbell", "increment": 5 }
+    { "name": "Kelso Row", "muscle": "lats", "secondary": ["upper back", "biceps"], "equipment": "machine", "increment": 5 }
   ]
 }
 ```

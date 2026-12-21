@@ -23,6 +23,8 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 - **A blank Day or Week cell uses the value above it,** which is how merged cells arrive.
 - **A rest range such as 60-90 uses the longer number.** A rest that cannot be read uses the default. Neither drops the row.
 - **Time-based sets such as "30 sec" are refused** with a reason. The app tracks reps.
+- **File pickers show every file.** iPhones grey out good files when a filter lists a type they do not know. The app checks the contents after you pick and says what is wrong.
+- **Landmine lifts such as Meadows Row count as machine lifts.** The bar is loaded at one end, so an empty-bar weight and plates per side would be wrong. Log the plates you add.
 - **An unknown name can be marked as another name for an exercise you have.** The app remembers the link.
 
 ## Program and weeks
