@@ -41,6 +41,8 @@ export interface Program {
   currentWeek: number;
   active: 0 | 1;
   createdAt: number;
+  /** Sessions before this belong to an earlier run of the same program. */
+  runStartedAt: number;
 }
 
 export interface ProgramDay {

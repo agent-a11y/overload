@@ -1,0 +1,113 @@
+{
+  "format": "overload-program",
+  "version": 1,
+  "name": "Push Pull Legs",
+  "repeat": 8,
+  "weeks": [
+    {
+      "week": 1,
+      "days": [
+        {
+          "label": "Day 1 - Push",
+          "exercises": [
+            {
+              "name": "Barbell Bench Press",
+              "sets": 3,
+              "reps": "8-12",
+              "rest": 120,
+              "superset": "SS1"
+            },
+            {
+              "name": "Dumbbell Lateral Raise",
+              "sets": 3,
+              "reps": "10-15",
+              "rest": 60,
+              "superset": "SS1"
+            },
+            {
+              "name": "Machine Shoulder Press",
+              "sets": 3,
+              "reps": "8-12",
+              "rest": 90
+            },
+            {
+              "name": "Rope Tricep Pushdown",
+              "sets": 3,
+              "reps": "10-15",
+              "rest": 60,
+              "dropSet": true
+            }
+          ]
+        },
+        {
+          "label": "Day 2 - Pull",
+          "exercises": [
+            {
+              "name": "Barbell Row",
+              "sets": 3,
+              "reps": "8-12",
+              "rest": 120
+            },
+            {
+              "name": "Pull-Up",
+              "sets": 3,
+              "reps": "AMRAP",
+              "rest": 120
+            },
+            {
+              "name": "Face Pull",
+              "sets": 3,
+              "reps": "12-15",
+              "rest": 60,
+              "optional": true
+            },
+            {
+              "name": "EZ-Bar Curl",
+              "sets": 3,
+              "reps": "8-12",
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "label": "Day 3 - Legs",
+          "exercises": [
+            {
+              "name": "Barbell Back Squat",
+              "sets": 4,
+              "reps": "5-8",
+              "rest": 180
+            },
+            {
+              "name": "Barbell Romanian Deadlift",
+              "sets": 3,
+              "reps": "8-12",
+              "rest": 120
+            },
+            {
+              "name": "Leg Extension",
+              "sets": 3,
+              "reps": "10-15",
+              "rest": 60,
+              "superset": "SS1"
+            },
+            {
+              "name": "Lying Leg Curl",
+              "sets": 3,
+              "reps": "10-15",
+              "rest": 60,
+              "superset": "SS1"
+            },
+            {
+              "name": "Standing Calf Raise",
+              "sets": 4,
+              "reps": "10-15",
+              "rest": 60,
+              "optional": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

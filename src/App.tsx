@@ -3,6 +3,8 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Icon, Toaster, type IconName } from './components/ui';
 import { href, useRoute } from './router';
 import { ExercisesScreen } from './screens/Exercises';
+import { ImportScreen } from './screens/Import';
+import { ProgramScreen } from './screens/Program';
 import { SettingsScreen } from './screens/Settings';
 
 const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = [
@@ -15,6 +17,8 @@ const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = 
 function screenFor(route: string[]): ReactNode {
   const [name = ''] = route;
   switch (name) {
+    case 'program': return <ProgramScreen />;
+    case 'import': return <ImportScreen />;
     case 'settings': return <SettingsScreen />;
     case 'exercises': return <ExercisesScreen />;
     default: return <main className="screen"><h1>Overload</h1></main>;
