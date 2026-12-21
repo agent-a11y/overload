@@ -156,6 +156,13 @@ export async function editSet(setId: string, values: Values): Promise<void> {
   });
 }
 
+/** Puts the same numbers in every working set that is not logged yet. */
+export async function fillOpenSets(entryId: string, values: Values): Promise<void> {
+  await write(async () => {
+    for (const s of await entrySets(entryId)) if (s.type === 'working' && s.at == null) await applyValues(s, values);
+  });
+}
+
 export async function logSet(setId: string, { weight, reps }: Values, now = Date.now()): Promise<void> {
   if (weight == null || weight < 0) throw new Error('Enter a weight first.');
   if (reps == null || reps < 1) throw new Error('Enter the reps first.');

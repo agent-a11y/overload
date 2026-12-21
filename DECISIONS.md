@@ -42,3 +42,20 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 - **The tone sounds only at the moment rest ends.** If rest ended while the app was away, the timer says how long ago.
 - **Unlogged sets are left out when you finish,** and the day counts as done.
 - **One workout can be open at a time.** Starting another returns you to the open one.
+
+## Progression
+
+The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/config.ts`, and each rule has tests in `tests/progression.test.ts`. Where the spec left room:
+
+- **Heavy and light days of the same lift are tracked apart.** If bench is 6-8 on Monday and 8-12 on Thursday, each follows the last session in its own rep range. Without this, a heavy day would look like a missed light day and pull the weight down.
+- **When a program changes a rep range,** the old weight carries over if your last reps already fit the new range. If they were too few, the app shows the old numbers and asks you to pick a weight.
+- **A session's weight** is the one used for most sets. In a tie, the heavier one counts.
+- **Two misses in a row means at the same weight or heavier.** After a cut, the count starts again, so one bad day at the new weight does not cut it twice.
+- **Stalled means three normal sessions in a row at the same weight** where neither total reps nor estimated 1RM beat an earlier one. A lift that just went up or down is not stalled.
+- **A cut always removes at least one step.** 10% of a 20 lb dumbbell rounds back to 20, so it goes to 15.
+- **A kept weight that is off your steps rounds down,** so the weight never goes up without being earned.
+- **A session cut short cannot top the range.** Two of three planned sets at 12 reps is "in the range".
+- **Low-energy days use the same weight, never more.** If a cut was due, the lower weight is used.
+- **AMRAP sets keep their weight in deload weeks,** because the spec says it never changes on its own. The target is last time's reps, not one more.
+- **At bodyweight,** once every set passes the rep maximum the app offers a button to add one step. It never adds load by itself.
+- **Drop sets do not count** toward progression, records or weekly volume. Only working sets do.

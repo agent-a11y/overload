@@ -226,3 +226,62 @@ test('kilogram settings round drops to kilogram steps', async () => {
   const kg = (await rows(last.entryId)).filter((s) => s.type === 'drop').map((s) => Math.round((s.weight! / 2.2046226218) * 100) / 100);
   expect(kg).toEqual([20, 15]);
 });
+
+describe('recommendations in the logger', () => {
+  const DAY = 86_400_000;
+  /** Runs the push day with the given bench sets and finishes it. */
+  const train = async (n: number, weight: number, reps: number[], rir: number | null = null) => {
+    const sid = await w.startSession({ dayId: day, week: 1, lowEnergy: false, now: T + n * DAY });
+    const sets = await working(sid, 0);
+    for (const [i, r] of reps.entries()) await w.logSet(sets[i]!.id, { weight, reps: r }, T + n * DAY + i);
+    await w.answerRir((await entries(sid))[0]!.id, rir);
+    await w.finishSession(sid, T + n * DAY + 1000);
+  };
+  const bench = async (n: number) => {
+    const sid = await w.startSession({ dayId: day, week: 1, lowEnergy: false, now: T + n * DAY });
+    return { entry: (await entries(sid))[0]!, sets: await working(sid, 0) };
+  };
+
+  test('the first time asks for a weight and fills in the rep minimum', async () => {
+    const { entry, sets } = await bench(1);
+    expect(entry.rec).toMatchObject({ rule: 'no-history', weight: null });
+    expect(sets.map((s) => [s.weight, s.reps])).toEqual([[null, 8], [null, 8], [null, 8]]);
+  });
+  test('the next session is filled in from the last one, with its numbers alongside', async () => {
+    await train(1, 135, [12, 12, 12], 3);
+    const { entry, sets } = await bench(2);
+    expect(entry.rec).toMatchObject({ rule: 'topped', weight: 145 });
+    expect(entry.previous).toEqual([{ weight: 135, reps: 12 }, { weight: 135, reps: 12 }, { weight: 135, reps: 12 }]);
+    expect(sets.map((s) => [s.weight, s.reps, s.targetReps])).toEqual([[145, 8, 8], [145, 8, 8], [145, 8, 8]]);
+  });
+  test('a missed session repeats the targets you were given, not the reps you got', async () => {
+    await train(1, 135, [10, 9, 8]);
+    await train(2, 135, [11, 9, 7]); // targets were 11, 10, 9
+    expect((await bench(3)).entry.rec).toMatchObject({ rule: 'missed', weight: 135, targets: [11, 10, 9] });
+  });
+  test('a session cut short does not count as topping the range', async () => {
+    await train(1, 135, [12, 12]);
+    expect((await bench(2)).entry.rec.rule).toBe('in-range');
+  });
+  test('sessions are read newest first by start time', async () => {
+    await train(5, 155, [9, 9, 9]);
+    await train(2, 135, [9, 9, 9]);
+    expect((await bench(6)).entry.rec.weight).toBe(155);
+  });
+  test('works in kilograms without drifting off the plates', async () => {
+    await updateSettings({ units: 'kg', barWeight: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], increments: { barbell: 2.5, dumbbell: 2.5, machine: 2.5, cable: 2.5, bodyweight: 2.5 } });
+    const KG = 2.2046226218;
+    await train(1, 60 * KG, [12, 12, 12]);
+    const { entry } = await bench(2);
+    expect(entry.rec.reason).toContain('62.5');
+    expect(entry.rec.weight! / KG).toBeCloseTo(62.5, 6);
+  });
+});
+
+test('accepting suggested load resets every open set to the rep minimum', async () => {
+  const sid = await start();
+  const [s1] = await working(sid, 0);
+  await w.logSet(s1!.id, { weight: 0, reps: 15 }, T);
+  await w.fillOpenSets((await entries(sid))[0]!.id, { weight: 5, reps: 8 });
+  expect((await working(sid, 0)).map((s) => [s.weight, s.reps])).toEqual([[0, 15], [5, 8], [5, 8]]);
+});

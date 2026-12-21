@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { db } from '../db/db';
 import type { Exercise, SessionEntry, SetLog, Settings } from '../db/types';
-import { formatLoad, formatRange, plural, setLabel } from '../lib/format';
+import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
 import { formatDuration } from '../lib/units';
-import { addSet, moveEntry, skipEntry } from '../workout/session';
+import { addSet, fillOpenSets, moveEntry, skipEntry } from '../workout/session';
 import { ExerciseForm } from './ExerciseForm';
 import { Icon, Sheet } from './ui';
 
@@ -16,6 +16,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
   const [editing, setEditing] = useState(false);
   const { units } = settings;
   const working = sets.filter((s) => s.type === 'working');
+  const first = working[0];
 
   return (
     <article className="entry" id={`entry-${entry.id}`} data-skipped={entry.skipped || undefined} aria-label={exercise.name}>
@@ -31,7 +32,10 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
       ) : (
         <>
           <MachineNote exercise={exercise} />
-          {entry.rec.reason && <p className="reason" data-stalled={entry.rec.stalled || undefined}>{entry.rec.reason}</p>}
+          <p className="reason" data-stalled={entry.rec.stalled || undefined}>{entry.rec.reason}</p>
+          {entry.rec.suggestLoad != null && first && first.at == null && first.weight === 0 && (
+            <button className="btn wide" onClick={() => fillOpenSets(entry.id, { weight: entry.rec.suggestLoad, reps: entry.repMin })}>Add {formatLoadUnit(entry.rec.suggestLoad, undefined, units)}</button>
+          )}
           <table className="sets">
             <thead><tr><th scope="col">Set</th><th scope="col">Last time</th><th scope="col">{exercise.equipment === 'dumbbell' ? `${units} each` : units} × reps</th><th scope="col"><span className="sr">Done</span></th></tr></thead>
             <tbody>
