@@ -58,7 +58,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
                 const record = records.some((r) => r.set.id === s.id);
                 const last = s.type === 'working' ? entry.previous[s.setNumber - 1] : undefined;
                 return (
-                  <tr key={s.id} data-type={s.type} data-done={s.at != null || undefined} data-next={s.id === nextId || undefined}>
+                  <tr key={s.id} id={`set-${s.id}`} data-type={s.type} data-done={s.at != null || undefined} data-next={s.id === nextId || undefined}>
                     <td className="num">{record ? <span className="pr" aria-label="Record">PR</span> : setLabel(s)}</td>
                     <td className="num dim">{last ? `${formatLoad(last.weight, exercise, units)} × ${last.reps}` : s.type === 'warmup' ? 'Warm-up' : s.type === 'drop' ? 'Drop' : '–'}</td>
                     <td>

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShareButton } from '../components/ShareButton';
 import { Confirm, Icon, Sheet, toast } from '../components/ui';
 import { db } from '../db/db';
@@ -68,6 +68,9 @@ function Block({ program, days, sessions, onMenu }: { program: Program; days: Pr
   const weeks = program.repeating
     ? Array.from({ length: program.weeks || program.currentWeek + 1 }, (_, i) => i + 1)
     : [...new Set(days.map((d) => d.week))].sort((a, b) => a - b);
+  const now = useRef<HTMLDetailsElement>(null);
+  // Late in a program the current week is far down the list.
+  useEffect(() => { if (weeks.indexOf(program.currentWeek) > 2) now.current?.scrollIntoView({ block: 'center' }); }, [program.id]);
   const percent = total.total ? Math.round((total.done / total.total) * 100) : 0;
 
   return (
@@ -85,7 +88,7 @@ function Block({ program, days, sessions, onMenu }: { program: Program; days: Pr
           const deload = program.deloadWeeks.includes(n);
           const setDeload = () => db.programs.update(program.id, { deloadWeeks: deload ? program.deloadWeeks.filter((w) => w !== n) : [...program.deloadWeeks, n].sort((a, b) => a - b) });
           return (
-            <details key={`${n}-${current}`} className="card fold week" open={current} data-current={current || undefined}>
+            <details key={`${n}-${current}`} ref={current ? now : undefined} className="card fold week" open={current} data-current={current || undefined}>
               <summary>
                 <h3 className="grow">Week {n}</h3>
                 {current && <span className="tag">Now</span>}

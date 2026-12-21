@@ -62,3 +62,40 @@ test('low energy, warm-ups, plates and a swap', async ({ page }) => {
   await page.getByRole('button', { name: 'Log Barbell Bench Press set 1' }).click();
   await expect(dock(page)).toContainText('Machine Row · set 1 of 4');
 });
+
+test('the tone plays when rest ends, and the screen lock is held and taken again', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = { beeps: 0, locks: 0 };
+    Object.assign(window, { seen });
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function (this: AudioContext) { seen.beeps++; return make.call(this); };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      seen.locks++;
+      const lock = Object.assign(new EventTarget(), { released: false, release: async () => { lock.released = true; lock.dispatchEvent(new Event('release')); } });
+      Object.assign(window, { lock });
+      return lock;
+    } } });
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: { beeps: number; locks: number } }).seen);
+  await page.clock.install({ time: new Date('2026-12-21T17:00:00') });
+  await importProgram(page, 'samples/push-pull-legs.json');
+  await page.goto('./#/program');
+  await page.getByRole('link', { name: /Day 2 - Pull/ }).click();
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await enterWeight(page, '135');
+  await expect.poll(async () => (await seen()).locks).toBe(1);
+
+  // iOS releases the lock when the app is hidden. Coming back takes it again.
+  await page.evaluate(() => (window as unknown as { lock: { release: () => Promise<void> } }).lock.release());
+  await expect(page.getByText('Screen may sleep')).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(async () => (await seen()).locks).toBe(2);
+  await expect(page.getByText('Screen may sleep')).toBeHidden();
+
+  expect((await seen()).beeps).toBe(0);
+  await page.clock.runFor(121_000);
+  await expect(page.getByTestId('rest-timer')).toContainText('Go');
+  expect((await seen()).beeps).toBe(3);
+  await page.clock.runFor(30_000);
+  expect((await seen()).beeps).toBe(3);
+});

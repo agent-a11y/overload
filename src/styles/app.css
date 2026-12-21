@@ -39,6 +39,8 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
+/* Keeps scrolled text from running under the clock and battery on a Home Screen app. */
+body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: var(--top); z-index: 15; background: var(--bg); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, summary, label { touch-action: manipulation; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
@@ -125,6 +127,7 @@ svg.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-w
 }
 .input:focus { outline: none; border-color: var(--dust); }
 .input::placeholder { color: var(--dust); opacity: 0.75; }
+input::-webkit-date-and-time-value { text-align: left; }
 select.input {
   padding-right: 34px;
   background-image: linear-gradient(45deg, transparent 50%, var(--dust) 50%), linear-gradient(135deg, var(--dust) 50%, transparent 50%);
@@ -284,7 +287,7 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.6); animation: fade 160ms; }
 .sets td { height: 58px; padding: 0; border-top: 1px solid var(--line); vertical-align: middle; }
 .sets td:first-child { font-size: 19px; color: var(--dust); }
 .sets td:nth-child(2) { font-size: 18px; }
-.set-values { display: flex; align-items: center; gap: 4px; }
+.set-values { display: grid; grid-template-columns: minmax(56px, max-content) 14px 1fr; align-items: center; }
 .set-values button { min-width: 44px; height: 50px; padding: 0 4px; font-size: 27px; border-radius: 10px; }
 .set-values button:active { background: var(--s2); }
 .log { width: 52px; height: 48px; margin-left: 4px; display: grid; place-items: center; border-radius: 14px; background: var(--s2); color: var(--dust); }

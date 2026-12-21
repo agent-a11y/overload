@@ -86,3 +86,10 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **Weekly rate of change** is this week's 7-day average minus last week's.
 - **Photos are shrunk to 1600 px and redrawn,** which also removes the location the camera stored. A zip of photos can be read back in.
 - **Finished workouts can be corrected.** The spec did not ask for it, but one typo would steer the next recommendation.
+
+## Offline and updates
+
+- **Updates wait for you.** A new version downloads in the background and a prompt offers it. It never shows during a workout.
+- **The app checks for a new version when you open it.** That is the only network request it makes once installed.
+- **The install check runs Chrome's own installability test** in `e2e/pwa.spec.ts`. Lighthouse dropped its PWA checks.
+- **`npm audit` reports moderate issues in the build tool** (`workbox-build` and its file matcher). They run only while building, and none of that code is in the app.

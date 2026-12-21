@@ -27,22 +27,25 @@ export function WorkoutScreen() {
   const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState<'finish' | 'discard' | null>(null);
   const wake = useWakeLock(Boolean(data));
-  const scrolledFor = useRef<string | null>(null);
+  const scrolled = useRef(false);
 
-  // iOS can lock audio again after the phone sleeps, so every tap keeps it open.
+  // iOS can lock audio again after the phone sleeps, so reopen it on return and on every tap.
   useEffect(() => {
-    document.addEventListener('pointerup', unlockAudio);
-    return () => document.removeEventListener('pointerup', unlockAudio);
+    const events = ['pointerup', 'visibilitychange'] as const;
+    events.forEach((e) => document.addEventListener(e, unlockAudio));
+    return () => events.forEach((e) => document.removeEventListener(e, unlockAudio));
   }, []);
 
   const next = data ? nextSet(data.entries, data.sets) : null;
-  const nextEntry = next?.entryId ?? null;
+  const nextId = next?.id ?? null;
   useEffect(() => {
-    if (!nextEntry || scrolledFor.current === nextEntry) return;
-    const first = scrolledFor.current === null;
-    scrolledFor.current = nextEntry;
-    document.getElementById(`entry-${nextEntry}`)?.scrollIntoView({ block: 'start', behavior: first ? 'instant' : 'smooth' });
-  }, [nextEntry]);
+    if (!nextId) return;
+    const first = !scrolled.current;
+    scrolled.current = true;
+    // Wait for the dock to settle, since starting or ending rest changes its height.
+    const frame = requestAnimationFrame(() => revealSet(nextId, first ? 'instant' : 'smooth'));
+    return () => cancelAnimationFrame(frame);
+  }, [nextId]);
 
   if (data === undefined) return null;
   if (data === null) {
@@ -118,6 +121,20 @@ export function WorkoutScreen() {
       )}
     </>
   );
+}
+
+/** Brings the next set into the space between the header and the dock, with its exercise name if both fit. */
+function revealSet(setId: string, behavior: ScrollBehavior) {
+  const row = document.getElementById(`set-${setId}`)?.getBoundingClientRect();
+  const card = document.getElementById(`set-${setId}`)?.closest('.entry')?.getBoundingClientRect();
+  const head = document.querySelector('.workout-head')?.getBoundingClientRect();
+  const dock = document.querySelector('.dock')?.getBoundingClientRect();
+  if (!row || !card || !head || !dock) return;
+  const top = head.bottom + 12;
+  const bottom = dock.top - 12;
+  if (card.top >= top && row.bottom <= bottom) return;
+  const nameFits = row.bottom - card.top <= bottom - top;
+  scrollBy({ top: nameFits ? card.top - top : row.bottom - bottom + Math.min(140, (bottom - top) / 3), behavior });
 }
 
 function Clock({ startedAt }: { startedAt: number }) {

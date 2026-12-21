@@ -44,7 +44,8 @@ const NO_TABS = new Set(['workout', 'finish']);
 export function App() {
   const route = useRoute();
   const name = route[0] ?? '';
-  useLayoutEffect(() => scrollTo(0, 0), [route.join('/')]);
+  // Braces matter: newer browsers return a promise from scrollTo, and React would treat it as a cleanup function.
+  useLayoutEffect(() => { scrollTo(0, 0); }, [route.join('/')]);
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({
     onRegisteredSW(_url, registration) {
       // A Home Screen app can stay open for days, so look for updates when it comes back.
