@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: { command: 'node scripts/serve-dist.mjs', url, reuseExistingServer: true },
   projects: [
     // WebKit is the engine behind Safari and every Home Screen app on iPhone.
-    { name: 'iphone', testMatch: /smoke|workout|data/, use: { ...devices['iPhone 15'], ...phone } },
+    { name: 'iphone', testMatch: /smoke|workout|data|stats/, use: { ...devices['iPhone 15'], ...phone } },
     // Offline and install checks need Chrome's tools.
     { name: 'pwa', testMatch: /pwa/, use: { browserName: 'chromium', ...phone } },
   ],

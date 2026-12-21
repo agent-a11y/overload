@@ -15,11 +15,12 @@ import { unlockAudio } from '../workout/audio';
 import { blocks, nextSet, openSets, pendingRir } from '../workout/flow';
 import { addExercise, discardSession, finishSession, logSet, unlogSet } from '../workout/session';
 import { useWakeLock } from '../workout/useWakeLock';
-import { useWorkout } from '../workout/useWorkout';
+import { useSessionRecords, useWorkout } from '../workout/useWorkout';
 
 export function WorkoutScreen() {
   const data = useWorkout();
   const settings = useSettings();
+  const records = useSessionRecords(data?.session.id);
   const names = useExercises();
   const [editing, setEditing] = useState<{ id: string; field: 'weight' | 'reps' } | null>(null);
   const [history, setHistory] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function WorkoutScreen() {
             const exercise = exercises.get(e.exerciseId);
             return exercise ? [
               <EntryCard key={e.id} entry={e} exercise={exercise} sets={sets.filter((s) => s.entryId === e.id)} settings={settings}
-                nextId={next?.id ?? null} inSuperset={block.length > 1} originalName={e.swappedFrom ? names?.get(e.swappedFrom)?.name : undefined}
+                nextId={next?.id ?? null} inSuperset={block.length > 1} records={records} originalName={e.swappedFrom ? names?.get(e.swappedFrom)?.name : undefined}
                 onEdit={(s, field) => setEditing({ id: s.id, field })} onToggle={toggle} onHistory={() => setHistory(exercise.id)} />,
             ] : [];
           });

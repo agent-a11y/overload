@@ -22,6 +22,15 @@ export function sessionWeight(p: Performance): number {
 }
 
 const sameRange = (p: Performance, i: RecommendInput) => (i.amrap ? p.amrap : !p.amrap && p.repMin === i.repMin && p.repMax === i.repMax);
+/** The latest session from the rep range nearest to the one coming up. */
+function closestRange(normal: Performance[], i: RecommendInput): Performance[] {
+  const distance = (p: Performance) =>
+    p.repMin == null || p.repMax == null || i.repMin == null || i.repMax == null ? Infinity : Math.abs(p.repMin - i.repMin) + Math.abs(p.repMax - i.repMax);
+  // The list is newest first and the comparison is strict, so a tie keeps the newer session.
+  const best = normal.reduce<Performance | null>((a, b) => (!a || distance(b) < distance(a) ? b : a), null);
+  return best ? [best] : [];
+}
+
 const missedRange = (p: Performance, repMin: number) => p.sets.some((s) => s.reps < repMin);
 
 /** A kept weight never creeps up: off-grid numbers round down. */
@@ -64,9 +73,9 @@ export function recommend(input: RecommendInput, cfg: ProgressionConfig = PROGRE
 
   const normal = input.history.filter((p) => !p.lowEnergy && !p.deload && p.sets.length > 0);
   const matching = normal.filter((p) => sameRange(p, input));
-  // Heavy and light days of one lift each follow their own range.
-  const pool = matching.length ? matching : normal.slice(0, 1);
+  // Heavy and light days of one lift each follow their own range. A new range starts from the closest one.
   const newRange = !matching.length;
+  const pool = newRange ? closestRange(normal, input) : matching;
   const basis = pool[0] ?? null;
 
   if (input.amrap || input.repMin == null || input.repMax == null) {
@@ -140,7 +149,7 @@ export function recommend(input: RecommendInput, cfg: ProgressionConfig = PROGRE
       const weight = stepFrom(last, grid, easy ? cfg.stepsUpWhenEasy : cfg.stepsUp);
       return make({
         rule: 'topped', basis, weight, targets: atMin,
-        reason: `Every set hit ${ceiling}${easy ? ` with ${cfg.easyRir}+ to spare` : ''}. Up from ${last} to ${weight}, back to ${repMin} reps.`,
+        reason: newRange ? `New rep range. You did ${last} × ${basis!.sets.at(-1)!.reps}, so ${weight} for ${repMin}.` : `Every set hit ${ceiling}${easy ? ` with ${cfg.easyRir}+ to spare` : ''}. Up from ${last} to ${weight}, back to ${repMin} reps.`,
       });
     }
 
@@ -163,8 +172,8 @@ export function recommend(input: RecommendInput, cfg: ProgressionConfig = PROGRE
     const suggestLoad = last === 0 && full && basis!.sets.every((s) => s.reps > repMax) ? grid.increment : null;
     return make({
       rule: 'in-range', basis, weight: kept, targets, suggestLoad,
-      reason: suggestLoad
-        ? `Every set passed ${repMax}. Try adding ${suggestLoad}, or keep adding reps.`
+      reason: newRange ? `New rep range. Your ${last} fits it, so stay there and add reps.${rounded}`
+        : suggestLoad ? `Every set passed ${repMax}. Try adding ${suggestLoad}, or keep adding reps.`
         : easy ? `You had ${cfg.easyRir}+ to spare. Add ${up} reps to each set.${rounded}`
         : `In range. Add ${up === 1 ? 'a rep' : `${up} reps`} to each set.${rounded}`,
     });

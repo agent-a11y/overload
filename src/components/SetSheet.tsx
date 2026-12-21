@@ -75,7 +75,7 @@ export function SetSheet({ set, entry, exercise, settings, start, hasDrops, offe
           </div>
         ))}
         {exercise.equipment === 'barbell' && weight != null && <PlateBar weight={weight} settings={settings} increment={grid.increment} />}
-        <div className="pad" role="group" aria-label={`Number pad for ${field}`}>
+        <div className="keypad" role="group" aria-label={`Number pad for ${field}`}>
           {KEYS.map((k) => (
             <button key={k} className="num" aria-label={k === 'erase' ? 'Erase' : k} disabled={k === '.' && field === 'reps'} onClick={() => press(k)}>
               {k === 'erase' ? <Icon name="erase" /> : k}

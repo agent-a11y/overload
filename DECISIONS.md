@@ -48,7 +48,7 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/config.ts`, and each rule has tests in `tests/progression.test.ts`. Where the spec left room:
 
 - **Heavy and light days of the same lift are tracked apart.** If bench is 6-8 on Monday and 8-12 on Thursday, each follows the last session in its own rep range. Without this, a heavy day would look like a missed light day and pull the weight down.
-- **When a program changes a rep range,** the old weight carries over if your last reps already fit the new range. If they were too few, the app shows the old numbers and asks you to pick a weight.
+- **When a program changes a rep range,** the app starts from the closest range you have trained: 4-6 starts from your 6-8 day, not your 8-12 day. The old weight carries over if those reps fit the new range. If they were too few, the app shows the old numbers and asks you to pick a weight.
 - **A session's weight** is the one used for most sets. In a tie, the heavier one counts.
 - **Two misses in a row means at the same weight or heavier.** After a cut, the count starts again, so one bad day at the new weight does not cut it twice.
 - **Stalled means three normal sessions in a row at the same weight** where neither total reps nor estimated 1RM beat an earlier one. A lift that just went up or down is not stalled.
@@ -75,3 +75,14 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **Warm-ups wait for a weight.** When you pick a weight for the first time, the sheet offers "Warm up first". They follow the first working weight until you log one of them.
 - **Warm-up steps that repeat or reach the working weight are left out,** so a 65 lb lift does not get four warm-ups.
 - **Skipping warm-ups is fine.** Once a working set is logged, the app stops asking for them.
+
+## Stats, records and photos
+
+- **Weekly sets run Monday to Sunday** by the calendar, not by program week.
+- **The first session of an exercise is the baseline,** so it does not set a dozen records.
+- **A rep record has to mean something.** 110 x 8 is not flagged when you have already done 185 x 10. The full table of best reps at every weight is on the exercise page.
+- **The estimated 1RM chart leaves out deload and low-energy sessions.** They are light on purpose and would draw a cliff every time.
+- **Exercises with no weight to estimate from** chart the best set's reps instead.
+- **Weekly rate of change** is this week's 7-day average minus last week's.
+- **Photos are shrunk to 1600 px and redrawn,** which also removes the location the camera stored. A zip of photos can be read back in.
+- **Finished workouts can be corrected.** The spec did not ask for it, but one typo would steer the next recommendation.

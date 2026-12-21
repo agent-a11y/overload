@@ -25,9 +25,14 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86_400_000);
 }
 
-export function formatDate(iso: string, style: 'short' | 'long' = 'short'): string {
-  return parseDate(iso).toLocaleDateString(
-    undefined,
-    style === 'short' ? { month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' },
-  );
+const STYLES = {
+  short: { month: 'short', day: 'numeric' },
+  day: { weekday: 'short', month: 'short', day: 'numeric' },
+  long: { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' },
+} as const;
+
+/** Adds the year by itself when the date is not from this year. */
+export function formatDate(iso: string, style: keyof typeof STYLES = 'short'): string {
+  const thisYear = iso.slice(0, 4) === localDate().slice(0, 4);
+  return parseDate(iso).toLocaleDateString(undefined, thisYear ? STYLES[style] : { ...STYLES[style], year: 'numeric' });
 }

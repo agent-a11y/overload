@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { db } from '../db/db';
 import type { Exercise, SessionEntry, SetLog, Settings } from '../db/types';
+import type { RecordEvent } from '../engine/records';
 import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
 import { formatDuration, toDisplay } from '../lib/units';
 import { incrementFor } from '../db/setup';
@@ -10,10 +11,11 @@ import { ExercisePicker } from './ExercisePicker';
 import { PlateBar } from './PlateBar';
 import { Icon, Sheet, toast } from './ui';
 
-export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, originalName, onEdit, onToggle, onHistory }: {
+export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, originalName, records, onEdit, onToggle, onHistory }: {
   entry: SessionEntry; exercise: Exercise; sets: SetLog[]; settings: Settings; nextId: string | null; inSuperset: boolean;
   /** Set when this exercise stands in for another one today. */
   originalName?: string;
+  records: RecordEvent[];
   onEdit: (set: SetLog, field: 'weight' | 'reps') => void; onToggle: (set: SetLog) => void; onHistory: () => void;
 }) {
   const [menu, setMenu] = useState(false);
@@ -53,10 +55,11 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
             <thead><tr><th scope="col">Set</th><th scope="col">Last time</th><th scope="col">{exercise.equipment === 'dumbbell' ? `${units} each` : units} × reps</th><th scope="col"><span className="sr">Done</span></th></tr></thead>
             <tbody>
               {sets.map((s) => {
+                const record = records.some((r) => r.set.id === s.id);
                 const last = s.type === 'working' ? entry.previous[s.setNumber - 1] : undefined;
                 return (
                   <tr key={s.id} data-type={s.type} data-done={s.at != null || undefined} data-next={s.id === nextId || undefined}>
-                    <td className="num">{setLabel(s)}</td>
+                    <td className="num">{record ? <span className="pr" aria-label="Record">PR</span> : setLabel(s)}</td>
                     <td className="num dim">{last ? `${formatLoad(last.weight, exercise, units)} × ${last.reps}` : s.type === 'warmup' ? 'Warm-up' : s.type === 'drop' ? 'Drop' : '–'}</td>
                     <td>
                       <span className="set-values">

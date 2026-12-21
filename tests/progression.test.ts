@@ -234,6 +234,18 @@ describe('the same exercise in two rep ranges', () => {
     // 8-12 changes to 6-8: ten reps is over the top of the new range, so add weight.
     expect(next([did(185, [10, 9, 9])], { repMin: 6, repMax: 8 })).toMatchObject({ rule: 'topped', weight: 190, targets: [6, 6, 6] });
   });
+  test('a new range starts from the closest range you have trained, not the latest session', () => {
+    // Newest is the 8-12 day, but 6-8 is the better guide to 4-6.
+    const history = [did(170, [12, 12, 12]), did(185, [8, 8, 8], { repMin: 6, repMax: 8 })];
+    expect(next(history, { repMin: 4, repMax: 6 })).toMatchObject({ rule: 'topped', weight: 190, targets: [4, 4, 4] });
+    expect(next([heavy(225, [5, 5, 5]), did(170, [10, 9, 9])], { repMin: 8, repMax: 10 })).toMatchObject({ rule: 'in-range', weight: 170, targets: [10, 10, 10] });
+  });
+  test('and says that the range is new', () => {
+    const r = next([did(185, [8, 8, 8], { repMin: 6, repMax: 8 })], { repMin: 4, repMax: 6 });
+    expect(r.reason).toMatch(/^New rep range/);
+    expect(r.reason).toContain('185');
+    expect(next([did(185, [9, 9, 9], { repMin: 8, repMax: 12 })], { repMin: 8, repMax: 10 }).reason).toMatch(/^New rep range/);
+  });
   test('and asks for a weight when the old reps are too few to judge it', () => {
     const r = next([heavy(225, [5, 5, 5])]);
     expect(r).toMatchObject({ rule: 'new-range', weight: null, targets: [8, 8, 8] });

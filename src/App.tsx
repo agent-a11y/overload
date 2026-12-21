@@ -3,10 +3,13 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Icon, Toaster, type IconName } from './components/ui';
 import { href, useRoute } from './router';
 import { DayScreen } from './screens/Day';
+import { ExerciseScreen } from './screens/Exercise';
 import { ExercisesScreen } from './screens/Exercises';
 import { FinishScreen } from './screens/Finish';
 import { ImportScreen } from './screens/Import';
+import { ProgressScreen } from './screens/Progress';
 import { ProgramScreen } from './screens/Program';
+import { SessionScreen } from './screens/Sessions';
 import { SettingsScreen } from './screens/Settings';
 import { TodayScreen } from './screens/Today';
 import { WorkoutScreen } from './screens/Workout';
@@ -14,8 +17,8 @@ import { WorkoutScreen } from './screens/Workout';
 const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = [
   { path: '', label: 'Today', icon: 'today', owns: ['', 'day'] },
   { path: 'program', label: 'Program', icon: 'program', owns: ['program', 'import'] },
-  { path: 'progress', label: 'Progress', icon: 'progress', owns: ['progress', 'session'] },
-  { path: 'settings', label: 'Settings', icon: 'settings', owns: ['settings', 'exercises', 'exercise'] },
+  { path: 'progress', label: 'Progress', icon: 'progress', owns: ['progress', 'session', 'exercise'] },
+  { path: 'settings', label: 'Settings', icon: 'settings', owns: ['settings', 'exercises'] },
 ];
 
 function screenFor(route: string[]): ReactNode {
@@ -26,6 +29,9 @@ function screenFor(route: string[]): ReactNode {
     case 'finish': return <FinishScreen sessionId={id} />;
     case 'program': return <ProgramScreen />;
     case 'import': return <ImportScreen />;
+    case 'progress': return <ProgressScreen view={id} />;
+    case 'session': return <SessionScreen sessionId={id} />;
+    case 'exercise': return <ExerciseScreen key={id} exerciseId={id} />;
     case 'settings': return <SettingsScreen />;
     case 'exercises': return <ExercisesScreen />;
     default: return <TodayScreen />;
