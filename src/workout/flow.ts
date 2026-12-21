@@ -30,9 +30,13 @@ export function sequence(entries: SessionEntry[], sets: SetLog[]): SetLog[] {
   });
 }
 
-export function nextSet(entries: SessionEntry[], sets: SetLog[]): SetLog | null {
-  return sequence(entries, sets).find((s) => s.at == null) ?? null;
+/** Sets still to do. Warm-ups are over once a working set of the same exercise is logged. */
+export function openSets(entries: SessionEntry[], sets: SetLog[]): SetLog[] {
+  const started = new Set(sets.filter((s) => s.type === 'working' && s.at != null).map((s) => s.entryId));
+  return sequence(entries, sets).filter((s) => s.at == null && !(s.type === 'warmup' && started.has(s.entryId)));
 }
+
+export const nextSet = (entries: SessionEntry[], sets: SetLog[]): SetLog | null => openSets(entries, sets)[0] ?? null;
 
 /**
  * Seconds of rest after logging a set, or null for none. There is no rest inside a

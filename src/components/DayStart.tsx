@@ -9,12 +9,12 @@ import { unlockAudio } from '../workout/audio';
 import { blocks } from '../workout/flow';
 import { activeSession, previewDay, startSession } from '../workout/session';
 import { useSettings } from './hooks';
-import { toast } from './ui';
+import { toast, Toggle } from './ui';
 
 /** A planned day with its recommended weights and the Start button. */
 export function DayStart({ program, day, week, done }: { program: Program; day: ProgramDay; week: number; done?: boolean }) {
   const settings = useSettings();
-  const [lowEnergy] = useState(false);
+  const [lowEnergy, setLowEnergy] = useState(false);
   const deload = program.deloadWeeks.includes(week);
   const preview = useLiveQuery(() => previewDay(day.id, { deload, lowEnergy }), [day.id, deload, lowEnergy, settings]);
   const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id, e])));
@@ -38,6 +38,13 @@ export function DayStart({ program, day, week, done }: { program: Program; day: 
         <h1>{title}</h1>
         {(deload || done) && <div className="row">{deload && <span className="tag blue">Deload week</span>}{done && <span className="tag green">Already done this week</span>}</div>}
       </div>
+      {!open && (
+        <div className="low-energy" data-on={lowEnergy || undefined}>
+          <span className="grow"><h3>Low energy today</h3>
+            <span className="dim small">{lowEnergy ? 'Half the sets, no optional exercises. It will not affect your progression.' : 'Do about half, at the same weights'}</span></span>
+          <Toggle tone="blue" label="Low energy today" checked={lowEnergy} onChange={setLowEnergy} />
+        </div>
+      )}
       {preview && exercises && (
         <ul className="list plan">
           {blocks(preview.map((p) => p.entry)).map((block) => (

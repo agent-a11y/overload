@@ -66,3 +66,12 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **With no backup yet, the 14 days count from your first workout.**
 - **Restoring replaces everything except photos,** in one step. If any part fails, nothing changes.
 - **CSV weights use the unit on screen,** and the column heading names it.
+
+## Low energy, swaps, plates and warm-ups
+
+- **Low energy never adds sets.** The minimum of 2 does not turn a one-set exercise into two.
+- **A swap is only offered before the first set of that exercise is logged.** After that, skip the rest and add the other exercise.
+- **Plates load biggest first,** the way you would at the rack, as long as the rest can still make the weight.
+- **Warm-ups wait for a weight.** When you pick a weight for the first time, the sheet offers "Warm up first". They follow the first working weight until you log one of them.
+- **Warm-up steps that repeat or reach the working weight are left out,** so a 65 lb lift does not get four warm-ups.
+- **Skipping warm-ups is fine.** Once a working set is logged, the app stops asking for them.

@@ -32,6 +32,13 @@ describe('order of sets', () => {
   });
 });
 
+test('once a working set is logged, warm-ups that were passed over are not brought back', () => {
+  const all = [warm('c', 1), warm('c', 2), ...sets('c', 2, 1)];
+  expect(nextSet([C], all)?.id).toBe('c2');
+  all[3]!.at = 5;
+  expect(nextSet([C], all)).toBeNull();
+});
+
 describe('when rest starts', () => {
   test('after a normal set, with that exercise’s rest', () => {
     const all = sets('c', 3, 1);

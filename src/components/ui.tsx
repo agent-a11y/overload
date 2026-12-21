@@ -43,6 +43,8 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
+    // Focus the sheet itself, not its first button.
+    el.setAttribute('autofocus', '');
     if (!el.open) el.showModal();
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
@@ -124,7 +126,7 @@ const emit = () => listeners.forEach((l) => l());
 export function toast(text: string) {
   toastText = text;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastText = null; emit(); }, 3200);
+  toastTimer = setTimeout(() => { toastText = null; emit(); }, 2600);
   emit();
 }
 

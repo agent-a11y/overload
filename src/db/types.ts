@@ -125,6 +125,8 @@ export interface SessionEntry {
   optional: boolean;
   notes: string;
   skipped: boolean;
+  /** Gets warm-up sets once its first working weight is known. */
+  warmups: boolean;
   /** Working sets the entry should have when it is finished. */
   plannedSets: number;
   rec: StoredRecommendation;

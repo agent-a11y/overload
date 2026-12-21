@@ -4,7 +4,9 @@ import type { Exercise, Session, SessionEntry, SetLog, Settings } from '../db/ty
 import { ADDED_EXERCISE, DROPS } from '../engine/config';
 import { snap } from '../engine/loads';
 import { afterFinish, followingWeek } from '../engine/program';
+import { lowEnergyPlan } from '../engine/lowEnergy';
 import { recommend } from '../engine/progression';
+import { needsWarmup, warmupSets } from '../engine/warmup';
 import { localDate } from '../lib/dates';
 import { newId } from '../lib/id';
 import { fromDisplay, toDisplay } from '../lib/units';
@@ -40,12 +42,19 @@ export async function buildEntry(plan: Plan, mode: Mode, at: { sessionId: string
   const { sets: count, ...rest } = plan;
   const entry: SessionEntry = {
     id: newId(), ...at, ...rest, swappedFrom: null, skipped: false, rirDone: false, plannedSets: count,
+    warmups: needsWarmup(at.order, plan.repMax),
     rec: { ...rec, weight: toDb(rec.weight), suggestLoad: toDb(rec.suggestLoad) },
     previous: basis?.sets.map((s) => ({ weight: toDb(s.weight)!, reps: s.reps })) ?? [],
   };
   const sets = Array.from({ length: count }, (_, i) => blankSet(entry, 'working', { weight: entry.rec.weight, targetReps: rec.targets[i] ?? null, setNumber: i + 1 }));
-  const withDrops = plan.dropSet && sets.length ? [...sets, ...dropsFor(entry, sets.at(-1)!, exercise, settings)] : sets;
-  return { entry, sets: arrange(withDrops) };
+  const drops = plan.dropSet && sets.length ? dropsFor(entry, sets.at(-1)!, exercise, settings) : [];
+  return { entry, sets: arrange([...warmupsFor(entry, entry.rec.weight, exercise, settings), ...sets, ...drops]) };
+}
+
+function warmupsFor(entry: SessionEntry, weight: number | null, exercise: Exercise, settings: Settings): SetLog[] {
+  if (!entry.warmups || weight == null) return [];
+  return warmupSets(toDisplay(weight, settings.units), gridFor(exercise, settings))
+    .map((s) => blankSet(entry, 'warmup', { weight: fromDisplay(s.weight, settings.units), targetReps: s.reps }));
 }
 
 function blankSet(entry: Pick<SessionEntry, 'id' | 'sessionId' | 'exerciseId'>, type: SetLog['type'], values: Partial<SetLog>): SetLog {
@@ -87,18 +96,19 @@ async function saveRows(entryId: string, sets: SetLog[]): Promise<void> {
   await db.entries.update(entryId, { plannedSets: rows.filter((s) => s.type === 'working').length });
 }
 
-export async function plansForDay(dayId: string, settings: Settings): Promise<Plan[]> {
+async function plansForDay(dayId: string, lowEnergy: boolean, settings: Settings): Promise<Plan[]> {
   const planned = await db.plannedExercises.where({ dayId }).sortBy('order');
-  return planned.map((p) => ({
+  const plans = planned.map((p) => ({
     exerciseId: p.exerciseId, sets: p.sets, repMin: p.repMin, repMax: p.repMax, amrap: p.amrap,
     rest: p.rest ?? settings.defaultRest, superset: p.superset, dropSet: p.dropSet, optional: p.optional, notes: p.notes,
   }));
+  return lowEnergy ? lowEnergyPlan(plans) : plans;
 }
 
 /** What a day would look like if it started now. Saves nothing. */
 export async function previewDay(dayId: string, mode: Mode): Promise<{ entry: SessionEntry; sets: SetLog[] }[]> {
   const settings = await getSettings();
-  const plans = await plansForDay(dayId, settings);
+  const plans = await plansForDay(dayId, mode.lowEnergy, settings);
   return Promise.all(plans.map((plan, order) => buildEntry(plan, mode, { sessionId: 'preview', order }, settings)));
 }
 
@@ -115,7 +125,7 @@ export async function startSession({ dayId, week, lowEnergy, now = Date.now() }:
       startedAt: now, endedAt: null, status: 'active', lowEnergy, deload: program.deloadWeeks.includes(week), timer: null,
     };
     await db.sessions.add(session);
-    const plans = await plansForDay(dayId, settings);
+    const plans = await plansForDay(dayId, lowEnergy, settings);
     for (const [order, plan] of plans.entries()) {
       const { entry, sets } = await buildEntry(plan, session, { sessionId: session.id, order }, settings);
       await db.entries.add(entry);
@@ -152,8 +162,19 @@ async function applyValues(set: SetLog, { weight, reps }: Values): Promise<void>
 export async function editSet(setId: string, values: Values): Promise<void> {
   await write(async () => {
     const set = await db.sets.get(setId);
-    if (set) await applyValues(set, values);
+    if (!set) return;
+    await applyValues(set, values);
+    if (set.type === 'working' && set.setNumber === 1 && set.at == null && values.weight !== set.weight) await refreshWarmups(set.entryId, values.weight);
   });
+}
+
+/** Warm-ups follow the first working weight until one of them is logged. */
+async function refreshWarmups(entryId: string, weight: number | null): Promise<void> {
+  const entry = await db.entries.get(entryId);
+  const sets = await entrySets(entryId);
+  if (!entry?.warmups || sets.some((s) => s.at != null)) return;
+  const fresh = warmupsFor(entry, weight, await getExercise(entry.exerciseId), await getSettings());
+  await saveRows(entryId, [...fresh, ...sets.filter((s) => s.type !== 'warmup')]);
 }
 
 /** Puts the same numbers in every working set that is not logged yet. */
@@ -279,6 +300,23 @@ export async function moveEntry(entryId: string, direction: 1 | -1): Promise<voi
     if (to < 0 || to >= list.length) return;
     [list[from], list[to]] = [list[to]!, list[from]!];
     await db.entries.bulkPut(list.flat().map((e, order) => ({ ...e, order })));
+  });
+}
+
+/** Replaces an exercise in this workout only. The program and both histories stay as they are. */
+export async function swapEntry(entryId: string, exerciseId: string): Promise<void> {
+  await write(async () => {
+    const entry = await db.entries.get(entryId);
+    const session = entry && (await db.sessions.get(entry.sessionId));
+    if (!entry || !session) return;
+    const old = await entrySets(entryId);
+    if (old.some((s) => s.at != null)) throw new Error('A set is already logged. Skip the rest and add the other exercise instead.');
+    const original = entry.swappedFrom ?? entry.exerciseId;
+    const { exerciseId: _, repMin, repMax, amrap, rest, superset, dropSet, optional, notes } = entry;
+    const built = await buildEntry({ exerciseId, repMin, repMax, amrap, rest, superset, dropSet, optional, notes, sets: entry.plannedSets }, session, { sessionId: session.id, order: entry.order }, await getSettings());
+    await db.sets.bulkDelete(old.map((s) => s.id));
+    await db.entries.put({ ...built.entry, id: entryId, warmups: entry.warmups, swappedFrom: exerciseId === original ? null : original });
+    await db.sets.bulkAdd(built.sets.map((s) => ({ ...s, entryId })));
   });
 }
 

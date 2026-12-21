@@ -161,6 +161,7 @@ dialog.sheet {
   overflow-y: auto; overscroll-behavior: contain;
   animation: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+dialog.sheet:focus { outline: none; }
 dialog.sheet::backdrop { background: rgb(0 0 0 / 0.6); animation: fade 160ms; }
 .sheet-head { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0 -4px 8px; padding: 4px; background: var(--s1); }
 .sheet .list, .sheet .card { background: var(--s2); }
@@ -329,3 +330,16 @@ tr[data-type='warmup'] .set-values button, tr[data-type='drop'] .set-values butt
 /* History rows */
 .history-date { width: 88px; flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .history-sets { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 19px; }
+
+/* Plates */
+.plates { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.plate-drawing { display: flex; align-items: center; gap: 2px; }
+.plate-bar { width: 18px; height: 6px; background: var(--dust); border-radius: 2px; }
+.plate-bar.end { width: 12px; }
+.plate { display: block; border-radius: 3px; }
+.plate-list { font-size: 19px; }
+.plate-text { padding: 6px 0; }
+.sheet .plates { justify-content: center; }
+.low-energy { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--s1); }
+.low-energy[data-on] { background: rgb(106 171 247 / 0.16); }
+.swapped { color: var(--dust); font-size: 14px; }

@@ -5,14 +5,14 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { ExerciseSheet } from '../components/ExerciseSheet';
 import { SetSheet } from '../components/SetSheet';
 import { Confirm, Icon, toast } from '../components/ui';
-import { useNow, useSettings } from '../components/hooks';
+import { useExercises, useNow, useSettings } from '../components/hooks';
 import type { SetLog } from '../db/types';
 import { plural } from '../lib/format';
 import { splitDayLabel } from '../engine/program';
 import { formatDuration } from '../lib/units';
 import { href, replace } from '../router';
 import { unlockAudio } from '../workout/audio';
-import { blocks, nextSet, pendingRir } from '../workout/flow';
+import { blocks, nextSet, openSets, pendingRir } from '../workout/flow';
 import { addExercise, discardSession, finishSession, logSet, unlogSet } from '../workout/session';
 import { useWakeLock } from '../workout/useWakeLock';
 import { useWorkout } from '../workout/useWorkout';
@@ -20,6 +20,7 @@ import { useWorkout } from '../workout/useWorkout';
 export function WorkoutScreen() {
   const data = useWorkout();
   const settings = useSettings();
+  const names = useExercises();
   const [editing, setEditing] = useState<{ id: string; field: 'weight' | 'reps' } | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -49,7 +50,7 @@ export function WorkoutScreen() {
 
   const { session, entries, sets, exercises } = data;
   const logged = sets.filter((s) => s.at != null).length;
-  const left = sets.filter((s) => s.at == null && !entries.find((e) => e.id === s.entryId)?.skipped).length;
+  const left = openSets(entries, sets).filter((s) => s.type !== 'warmup').length;
   const rir = pendingRir(entries, sets);
   const { kicker, title } = splitDayLabel(session.dayLabel);
   const editSetRow = editing && sets.find((s) => s.id === editing.id);
@@ -76,7 +77,7 @@ export function WorkoutScreen() {
             const exercise = exercises.get(e.exerciseId);
             return exercise ? [
               <EntryCard key={e.id} entry={e} exercise={exercise} sets={sets.filter((s) => s.entryId === e.id)} settings={settings}
-                nextId={next?.id ?? null} inSuperset={block.length > 1}
+                nextId={next?.id ?? null} inSuperset={block.length > 1} originalName={e.swappedFrom ? names?.get(e.swappedFrom)?.name : undefined}
                 onEdit={(s, field) => setEditing({ id: s.id, field })} onToggle={toggle} onHistory={() => setHistory(exercise.id)} />,
             ] : [];
           });
@@ -102,7 +103,8 @@ export function WorkoutScreen() {
 
       {editSetRow && editEntry && editExercise && (
         <SetSheet key={editSetRow.id} set={editSetRow} entry={editEntry} exercise={editExercise} settings={settings} start={editing.field} live
-          hasDrops={sets.some((s) => s.parentId === editSetRow.id)} onClose={() => setEditing(null)} />
+          hasDrops={sets.some((s) => s.parentId === editSetRow.id)}
+          offerWarmups={editEntry.warmups && editSetRow.type === 'working' && editSetRow.setNumber === 1 && editSetRow.weight == null && editExercise.equipment !== 'bodyweight'} onClose={() => setEditing(null)} />
       )}
       {history && <ExerciseSheet exerciseId={history} onClose={() => setHistory(null)} />}
       {adding && <ExercisePicker title="Add an exercise" onClose={() => setAdding(false)} onPick={async (e) => { await addExercise(session.id, e.id); setAdding(false); toast(`${e.name} added at the end`); }} />}

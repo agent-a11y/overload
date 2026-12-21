@@ -2,21 +2,32 @@ import { useState } from 'react';
 import { db } from '../db/db';
 import type { Exercise, SessionEntry, SetLog, Settings } from '../db/types';
 import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
-import { formatDuration } from '../lib/units';
-import { addSet, fillOpenSets, moveEntry, skipEntry } from '../workout/session';
+import { formatDuration, toDisplay } from '../lib/units';
+import { incrementFor } from '../db/setup';
+import { addSet, fillOpenSets, moveEntry, skipEntry, swapEntry } from '../workout/session';
 import { ExerciseForm } from './ExerciseForm';
-import { Icon, Sheet } from './ui';
+import { ExercisePicker } from './ExercisePicker';
+import { PlateBar } from './PlateBar';
+import { Icon, Sheet, toast } from './ui';
 
-export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, onEdit, onToggle, onHistory, menuExtra }: {
+export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, originalName, onEdit, onToggle, onHistory }: {
   entry: SessionEntry; exercise: Exercise; sets: SetLog[]; settings: Settings; nextId: string | null; inSuperset: boolean;
+  /** Set when this exercise stands in for another one today. */
+  originalName?: string;
   onEdit: (set: SetLog, field: 'weight' | 'reps') => void; onToggle: (set: SetLog) => void; onHistory: () => void;
-  menuExtra?: (close: () => void) => React.ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const { units } = settings;
   const working = sets.filter((s) => s.type === 'working');
   const first = working[0];
+  const started = sets.some((s) => s.at != null);
+  const onBar = sets.find((s) => s.id === nextId) ?? sets.find((s) => s.at == null && s.type === 'working') ?? sets.at(-1);
+  const swap = async (id: string) => {
+    try { await swapEntry(entry.id, id); } catch (e) { toast((e as Error).message); }
+    setSwapping(false); setMenu(false);
+  };
 
   return (
     <article className="entry" id={`entry-${entry.id}`} data-skipped={entry.skipped || undefined} aria-label={exercise.name}>
@@ -27,6 +38,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
       <p className="dim small">
         {plural(entry.plannedSets, 'set')} × {formatRange(entry)} · rest {formatDuration(entry.rest)}{entry.optional && ' · optional'}{entry.notes && ` · ${entry.notes}`}
       </p>
+      {originalName && <p className="swapped">In place of {originalName} today</p>}
       {entry.skipped ? (
         <button className="btn wide" onClick={() => skipEntry(entry.id, false)}>Skipped. Bring it back</button>
       ) : (
@@ -36,6 +48,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
           {entry.rec.suggestLoad != null && first && first.at == null && first.weight === 0 && (
             <button className="btn wide" onClick={() => fillOpenSets(entry.id, { weight: entry.rec.suggestLoad, reps: entry.repMin })}>Add {formatLoadUnit(entry.rec.suggestLoad, undefined, units)}</button>
           )}
+          {exercise.equipment === 'barbell' && onBar?.weight != null && <PlateBar weight={toDisplay(onBar.weight, units)} settings={settings} increment={incrementFor(exercise, settings)} />}
           <table className="sets">
             <thead><tr><th scope="col">Set</th><th scope="col">Last time</th><th scope="col">{exercise.equipment === 'dumbbell' ? `${units} each` : units} × reps</th><th scope="col"><span className="sr">Done</span></th></tr></thead>
             <tbody>
@@ -64,17 +77,19 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
       {menu && (
         <Sheet title={exercise.name} onClose={() => setMenu(false)}>
           <div className="stack">
-            {menuExtra?.(() => setMenu(false))}
+            {!started && <button className="btn wide" onClick={() => setSwapping(true)}><Icon name="swap" />Swap for today</button>}
+            {!started && entry.swappedFrom && <button className="btn wide" onClick={() => swap(entry.swappedFrom!)}>Go back to {originalName}</button>}
             <div className="row">
               <button className="btn grow" onClick={() => moveEntry(entry.id, -1).then(() => setMenu(false))}><Icon name="up" />Move up</button>
               <button className="btn grow" onClick={() => moveEntry(entry.id, 1).then(() => setMenu(false))}><Icon name="down" />Move down</button>
             </div>
             {inSuperset && <p className="dim small center">A superset moves together.</p>}
-            <button className="btn wide" onClick={() => skipEntry(entry.id, !entry.skipped).then(() => setMenu(false))}><Icon name="skip" />{entry.skipped ? 'Bring it back' : working.some((s) => s.at != null) ? 'Skip the rest of it' : 'Skip this exercise'}</button>
+            <button className="btn wide" onClick={() => skipEntry(entry.id, !entry.skipped).then(() => setMenu(false))}><Icon name="skip" />{entry.skipped ? 'Bring it back' : started ? 'Skip the rest of it' : 'Skip this exercise'}</button>
             <button className="btn wide" onClick={() => { setMenu(false); setEditing(true); }}>Edit exercise details</button>
           </div>
         </Sheet>
       )}
+      {swapping && <ExercisePicker title={`Swap for today: ${exercise.primary}`} filter={(e) => e.primary === exercise.primary && e.id !== exercise.id} onPick={(e) => swap(e.id)} onClose={() => setSwapping(false)} />}
       {editing && <ExerciseForm exercise={exercise} onClose={() => setEditing(false)} />}
     </article>
   );

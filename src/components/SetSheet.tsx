@@ -4,6 +4,7 @@ import { stepFrom } from '../engine/loads';
 import { fromDisplay, toDisplay } from '../lib/units';
 import { gridFor } from '../workout/history';
 import { editSet, logSet, removeSet, toggleDrop, unlogSet } from '../workout/session';
+import { PlateBar } from './PlateBar';
 import { Icon, Sheet, toast } from './ui';
 
 type Field = 'weight' | 'reps';
@@ -12,8 +13,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'erase'] as
 const title = (s: SetLog) => (s.type === 'warmup' ? `Warm-up ${s.setNumber}` : s.type === 'drop' ? `Drop from set ${s.setNumber}` : `Set ${s.setNumber}`);
 
 /** Weight and reps on one sheet: steppers for nudges, a pad for new numbers. */
-export function SetSheet({ set, entry, exercise, settings, start, hasDrops, live, onClose }: {
+export function SetSheet({ set, entry, exercise, settings, start, hasDrops, offerWarmups, live, onClose }: {
   set: SetLog; entry: SessionEntry; exercise: Exercise; settings: Settings; start: Field; hasDrops: boolean;
+  /** The first weight is being picked, so warm-ups can be worked out from it. */
+  offerWarmups: boolean;
   /** False when correcting a finished workout. */
   live: boolean; onClose: () => void;
 }) {
@@ -71,6 +74,7 @@ export function SetSheet({ set, entry, exercise, settings, start, hasDrops, live
             <button aria-label={`More ${f}`} onClick={() => step(f, 1)}><Icon name="plus" /></button>
           </div>
         ))}
+        {exercise.equipment === 'barbell' && weight != null && <PlateBar weight={weight} settings={settings} increment={grid.increment} />}
         <div className="pad" role="group" aria-label={`Number pad for ${field}`}>
           {KEYS.map((k) => (
             <button key={k} className="num" aria-label={k === 'erase' ? 'Erase' : k} disabled={k === '.' && field === 'reps'} onClick={() => press(k)}>
@@ -78,9 +82,10 @@ export function SetSheet({ set, entry, exercise, settings, start, hasDrops, live
             </button>
           ))}
         </div>
-        <button className="btn primary big wide" onClick={log}>{set.at == null ? 'Log set' : 'Save set'}</button>
+        {offerWarmups && <button className="btn primary big wide" onClick={() => (weight == null ? choose('weight') : run(() => editSet(set.id, values())))}>Warm up first</button>}
+        <button className={`btn big wide ${offerWarmups ? '' : 'primary'}`} onClick={log}>{set.at == null ? 'Log set' : 'Save set'}</button>
         <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>
-          {set.at == null && <button className="text-btn" onClick={() => run(() => editSet(set.id, values()))}>Save for later</button>}
+          {set.at == null && !offerWarmups && <button className="text-btn" onClick={() => run(() => editSet(set.id, values()))}>Save for later</button>}
           {live && set.at != null && <button className="text-btn" onClick={() => run(() => unlogSet(set.id))}>Mark as not done</button>}
           {live && set.type === 'working' && <button className="text-btn" onClick={() => run(() => toggleDrop(set.id))}>{hasDrops ? 'Remove drops' : 'Make it a drop set'}</button>}
           <button className="text-btn red" onClick={() => run(() => removeSet(set.id))}>Remove set</button>

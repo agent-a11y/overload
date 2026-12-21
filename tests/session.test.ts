@@ -285,3 +285,91 @@ test('accepting suggested load resets every open set to the rep minimum', async 
   await w.fillOpenSets((await entries(sid))[0]!.id, { weight: 5, reps: 8 });
   expect((await working(sid, 0)).map((s) => [s.weight, s.reps])).toEqual([[0, 15], [5, 8], [5, 8]]);
 });
+
+describe('low-energy workouts', () => {
+  test('halve the sets, drop optional exercises, and are flagged', async () => {
+    const planned = await db.plannedExercises.where({ dayId: day }).sortBy('order');
+    await db.plannedExercises.update(planned[2]!.id, { optional: true });
+    const sid = await w.startSession({ dayId: day, week: 1, lowEnergy: true, now: T });
+    expect(await db.sessions.get(sid)).toMatchObject({ lowEnergy: true });
+    expect((await entries(sid)).map((e) => [e.exerciseId, e.plannedSets])).toEqual([['lib-barbell-bench-press', 2], ['lib-dumbbell-lateral-raise', 2]]);
+  });
+  test('the preview matches what starting would give, and saves nothing', async () => {
+    const preview = await w.previewDay(day, { deload: false, lowEnergy: true });
+    expect(preview.map((p) => p.entry.plannedSets)).toEqual([2, 2, 2]);
+    expect(await db.sessions.count()).toBe(0);
+  });
+});
+
+describe('swap for today', () => {
+  test('uses the other exercise’s own history and leaves the program alone', async () => {
+    const DAY = 86_400_000;
+    const old = await start();
+    await w.addExercise(old, 'lib-dumbbell-bench-press');
+    const added = (await entries(old)).at(-1)!;
+    for (const s of await rows(added.id)) await w.logSet(s.id, { weight: 70, reps: 12 }, T);
+    await w.finishSession(old, T + 1000);
+
+    const sid = await w.startSession({ dayId: day, week: 1, lowEnergy: false, now: T + DAY });
+    const before = (await entries(sid))[0]!;
+    await w.swapEntry(before.id, 'lib-dumbbell-bench-press');
+    const after = (await entries(sid))[0]!;
+    expect(after).toMatchObject({ id: before.id, order: 0, exerciseId: 'lib-dumbbell-bench-press', swappedFrom: 'lib-barbell-bench-press', superset: 'SS1', repMin: 8, repMax: 12, plannedSets: 3 });
+    expect(after.rec).toMatchObject({ rule: 'topped', weight: 75 });
+    expect((await working(sid, 0)).every((s) => s.exerciseId === 'lib-dumbbell-bench-press' && s.weight === 75)).toBe(true);
+    expect((await db.plannedExercises.where({ dayId: day }).sortBy('order'))[0]!.exerciseId).toBe('lib-barbell-bench-press');
+  });
+  test('swapping back forgets the swap', async () => {
+    const sid = await start();
+    const id = (await entries(sid))[0]!.id;
+    await w.swapEntry(id, 'lib-dumbbell-bench-press');
+    await w.swapEntry(id, 'lib-pec-deck');
+    expect((await db.entries.get(id))!.swappedFrom).toBe('lib-barbell-bench-press');
+    await w.swapEntry(id, 'lib-barbell-bench-press');
+    expect((await db.entries.get(id))!.swappedFrom).toBeNull();
+  });
+  test('is refused once a working set is logged', async () => {
+    const sid = await start();
+    await w.logSet((await working(sid, 0))[0]!.id, { weight: 100, reps: 8 }, T);
+    await expect(w.swapEntry((await entries(sid))[0]!.id, 'lib-pec-deck')).rejects.toThrow(/logged/);
+  });
+});
+
+describe('warm-ups in the logger', () => {
+  const warmups = async (sid: string, n: number) => (await rows((await entries(sid))[n]!.id)).filter((s) => s.type === 'warmup').map((s) => [s.weight, s.reps]);
+  test('appear for the first exercise once its weight is known, and follow it', async () => {
+    const sid = await start();
+    expect(await warmups(sid, 0)).toEqual([]);
+    const s1 = (await working(sid, 0))[0]!;
+    await w.editSet(s1.id, { weight: 200, reps: 8 });
+    expect(await warmups(sid, 0)).toEqual([[45, 10], [100, 5], [140, 3], [170, 1]]);
+    await w.editSet(s1.id, { weight: 100, reps: 8 });
+    expect(await warmups(sid, 0)).toEqual([[45, 10], [50, 5], [70, 3], [85, 1]]);
+    expect(await warmups(sid, 1)).toEqual([]);
+  });
+  test('stay as they are once one of them is logged', async () => {
+    const sid = await start();
+    const s1 = (await working(sid, 0))[0]!;
+    await w.editSet(s1.id, { weight: 200, reps: 8 });
+    const first = (await rows(s1.entryId))[0]!;
+    await w.logSet(first.id, { weight: 45, reps: 10 }, T);
+    expect(await timer(sid)).toMatchObject({ endsAt: T + 60_000 });
+    await w.editSet(s1.id, { weight: 220, reps: 8 });
+    expect((await warmups(sid, 0))[1]).toEqual([100, 5]);
+  });
+  test('are not added after the fact when the first set is logged straight away', async () => {
+    const sid = await start();
+    await w.logSet((await working(sid, 0))[0]!.id, { weight: 200, reps: 8 }, T);
+    expect(await warmups(sid, 0)).toEqual([]);
+  });
+  test('never count toward the next recommendation', async () => {
+    const sid = await start();
+    const s1 = (await working(sid, 0))[0]!;
+    await w.editSet(s1.id, { weight: 200, reps: 8 });
+    for (const s of await rows(s1.entryId)) await w.logSet(s.id, { weight: s.weight, reps: s.type === 'warmup' ? 3 : 10 }, T);
+    await w.finishSession(sid, T + 1000);
+    const next = await w.startSession({ dayId: day, week: 1, lowEnergy: false, now: T + 86_400_000 });
+    expect((await entries(next))[0]!.rec).toMatchObject({ rule: 'in-range', weight: 200, targets: [11, 11, 11] });
+    expect(await warmups(next, 0)).toHaveLength(4);
+  });
+});
