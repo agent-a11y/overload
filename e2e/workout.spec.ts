@@ -55,8 +55,12 @@ test('low energy, warm-ups, plates and a swap', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Options for Barbell Row' }).click();
   await page.getByRole('button', { name: 'Swap for today' }).click();
+  await expect(page.locator('body')).toHaveCSS('overflow-y', 'hidden');
   await page.getByRole('dialog').last().getByRole('button', { name: /^Machine Row/ }).click();
   await expect(page.getByRole('article', { name: 'Machine Row', exact: true })).toContainText('In place of Barbell Row today');
+  // Two sheets close at once here. The page has to scroll again afterwards.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveCSS('overflow-y', 'hidden');
 
   // Passing over the warm-ups moves straight on to the working sets.
   await page.getByRole('button', { name: 'Log Barbell Bench Press set 1' }).click();

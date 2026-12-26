@@ -46,9 +46,6 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
     // Focus the sheet itself, not its first button.
     el.setAttribute('autofocus', '');
     if (!el.open) el.showModal();
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = overflow; };
   }, []);
   return (
     <dialog
