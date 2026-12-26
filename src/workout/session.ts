@@ -36,13 +36,14 @@ export async function buildEntry(plan: Plan, mode: Mode, at: { sessionId: string
   const exercise = await getExercise(plan.exerciseId);
   const { basis, ...rec } = recommend({
     equipment: exercise.equipment, grid: gridFor(exercise, settings), history: await loadPerformances(exercise.id, settings),
-    repMin: plan.repMin, repMax: plan.repMax, amrap: plan.amrap, sets: plan.sets, ...mode,
+    repMin: plan.repMin, repMax: plan.repMax, amrap: plan.amrap, sets: plan.sets, steady: exercise.steady ?? false,
+    deload: mode.deload, lowEnergy: mode.lowEnergy,
   });
   const toDb = (w: number | null) => (w == null ? null : fromDisplay(w, settings.units));
   const { sets: count, ...rest } = plan;
   const entry: SessionEntry = {
     id: newId(), ...at, ...rest, swappedFrom: null, skipped: false, rirDone: false, plannedSets: count,
-    warmups: needsWarmup(at.order, plan.repMax),
+    warmups: !exercise.steady && needsWarmup(at.order, plan.repMax),
     rec: { ...rec, weight: toDb(rec.weight), suggestLoad: toDb(rec.suggestLoad) },
     previous: basis?.sets.map((s) => ({ weight: toDb(s.weight)!, reps: s.reps })) ?? [],
   };

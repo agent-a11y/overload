@@ -30,14 +30,14 @@ export function SettingsScreen() {
             <Segmented label="Units" value={units} options={[['lb', 'Pounds'], ['kg', 'Kilograms']]}
               onChange={async (u) => { if (u !== units) { await changeUnits(u); toast(u === 'kg' ? 'Showing kilograms' : 'Showing pounds'); } }} />
           </div>
-          <NumberRow title="Bar weight" unit={units} value={settings.barWeight} min={0} max={200} onCommit={(barWeight) => updateSettings({ barWeight })} />
+          <NumberRow title="Bar weight" note="An exercise can have its own" unit={units} value={settings.barWeight} min={0} max={200} onCommit={(barWeight) => updateSettings({ barWeight })} />
           <div className="item" style={{ display: 'block' }}>
             <h3>Plates you have</h3>
             <div className="chips" style={{ marginTop: 10 }}>
               {plateChoices.map((p) => (
-                <button key={p} className="chip num" aria-pressed={plates.includes(p)} onClick={() => updateSettings({
-                  plates: (plates.includes(p) ? plates.filter((x) => x !== p) : [...plates, p]).sort((a, b) => b - a),
-                })}>{p}</button>
+                <button key={p} className="chip num" aria-pressed={plates.includes(p)} onClick={() => updateSettings((now) => ({
+                  plates: (now.plates.includes(p) ? now.plates.filter((x) => x !== p) : [...now.plates, p]).sort((a, b) => b - a),
+                }))}>{p}</button>
               ))}
             </div>
           </div>
@@ -51,7 +51,7 @@ export function SettingsScreen() {
           {EQUIPMENT.map((e) => (
             <NumberRow key={e} title={titleCase(e)} note={e === 'dumbbell' ? 'Per hand' : e === 'bodyweight' ? 'Added load' : undefined}
               unit={units} min={0.25} max={100} value={settings.increments[e]}
-              onCommit={(v) => updateSettings({ increments: { ...settings.increments, [e]: v } })} />
+              onCommit={(v) => updateSettings((now) => ({ increments: { ...now.increments, [e]: v } }))} />
           ))}
         </div>
         <p className="dim small">Any exercise can have its own step. Open it under Exercises.</p>
@@ -98,7 +98,7 @@ export function SettingsScreen() {
               const save = (patch: Partial<typeof band>) => {
                 const next = { ...band, ...patch };
                 if (next.min > next.max) return toast('The low end has to be below the high end');
-                return updateSettings({ volume: { ...settings.volume, [m]: next } });
+                return updateSettings((now) => ({ volume: { ...now.volume, [m]: next } }));
               };
               return (
                 <li key={m} className="item"><h3 className="grow">{titleCase(m)}</h3>

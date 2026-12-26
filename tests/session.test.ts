@@ -373,3 +373,28 @@ describe('warm-ups in the logger', () => {
     expect(await warmups(next, 0)).toHaveLength(4);
   });
 });
+
+test('pull-ups that stall go back once and then climb, session after session', async () => {
+  const id = await saveProgram(parseSheets([{ name: 's', rows: [HEAD, [1, 'Day 1', 'Pull Up', 3, '8-12', 90]] }], 'Q'), { resolutions: new Map(), startDate: '2026-12-21' });
+  const pull = (await db.programDays.where({ programId: id }).first())!.id;
+  const seen: string[] = [];
+  for (let n = 0; n < 7; n++) {
+    const now = T + n * 86_400_000;
+    const sid = await w.startSession({ dayId: pull, week: 1, lowEnergy: false, now });
+    const entry = (await entries(sid))[0]!;
+    seen.push(`${entry.rec.rule} ${entry.rec.targets.join()}`);
+    for (const [i, s] of (await working(sid, 0)).entries()) await w.logSet(s.id, { weight: 0, reps: n < 3 ? [10, 9, 8][i]! : entry.rec.targets[i]! }, now + i);
+    await w.finishSession(sid, now + 10);
+  }
+  expect(seen.slice(3)).toEqual(['stalled 8,8,8', 'in-range 9,9,9', 'in-range 10,10,10', 'in-range 11,11,11']);
+});
+
+test('an exercise held steady gets no warm-up sets, even at one rep', async () => {
+  const id = await saveProgram(parseSheets([{ name: 's', rows: [HEAD, [1, 'Day 1', 'Trap Bar Deadlift', 2, 5, 90], [1, 'Day 1', "Farmer's Carry", 2, 1, 90]] }], 'Q'), { resolutions: new Map(), startDate: '2026-12-21' });
+  const strong = (await db.programDays.where({ programId: id }).first())!.id;
+  const sid = await w.startSession({ dayId: strong, week: 1, lowEnergy: false, now: T });
+  const [lift, carry] = await entries(sid);
+  for (const e of [lift!, carry!]) await w.editSet((await rows(e.id)).find((s) => s.type === 'working')!.id, { weight: 100, reps: 1 });
+  expect((await rows(lift!.id)).filter((s) => s.type === 'warmup').length).toBeGreaterThan(0);
+  expect((await rows(carry!.id)).filter((s) => s.type === 'warmup')).toEqual([]);
+});

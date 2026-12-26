@@ -14,6 +14,12 @@ export function fromDisplay(value: number, units: Units): number {
   return units === 'lb' ? value : value * LB_PER_KG;
 }
 
+/** Moves a bar weight between units. The steps are coarse enough that switching there and back changes nothing. */
+export function convertBar(weight: number, from: Units, to: Units): number {
+  if (from === to) return weight;
+  return to === 'kg' ? Math.round((weight / LB_PER_KG) * 2) / 2 : Math.round(weight * LB_PER_KG);
+}
+
 export function formatWeight(lb: number | null | undefined, units: Units): string {
   return lb == null ? '–' : String(toDisplay(lb, units));
 }

@@ -18,6 +18,15 @@ import { addExercise, discardSession, finishSession, logSet, unlogSet } from '..
 import { useWakeLock } from '../workout/useWakeLock';
 import { useSessionRecords, useWorkout } from '../workout/useWorkout';
 
+/**
+ * Every set logs from the same spot, so a double tap would log two sets, take one back or finish the
+ * workout. Nobody does a set in half a second.
+ */
+const justLogged = (at: number | null) => {
+  const since = Date.now() - (at ?? 0);
+  return since >= 0 && since < 500;
+};
+
 export function WorkoutScreen() {
   const data = useWorkout();
   const settings = useSettings();
@@ -55,6 +64,7 @@ export function WorkoutScreen() {
 
   const { session, entries, sets, exercises } = data;
   const logged = sets.filter((s) => s.at != null).length;
+  const lastLogged = Math.max(0, ...sets.map((s) => s.at ?? 0));
   const left = openSets(entries, sets).filter((s) => s.type !== 'warmup').length;
   const rir = pendingRir(entries, sets);
   const { kicker, title } = splitDayLabel(session.dayLabel);
@@ -66,7 +76,10 @@ export function WorkoutScreen() {
     if (s.weight == null || s.reps == null) return setEditing({ id: s.id, field: s.weight == null ? 'weight' : 'reps' });
     void logSet(s.id, { weight: s.weight, reps: s.reps }).catch((e: Error) => toast(e.message));
   };
-  const toggle = (s: SetLog) => (s.at == null ? log(s) : void unlogSet(s.id));
+  const toggle = (s: SetLog) => {
+    if (s.at == null) log(s);
+    else if (!justLogged(s.at)) void unlogSet(s.id);
+  };
   /** Asks the log, not the screen, which can be a moment behind a set that was just saved. */
   const requestFinish = async () => {
     const [allEntries, allSets] = await Promise.all([
@@ -110,9 +123,9 @@ export function WorkoutScreen() {
         {next ? (
           <NextUp set={next} entry={entries.find((e) => e.id === next.entryId)!} exercise={exercises.get(entries.find((e) => e.id === next.entryId)!.exerciseId)}
             total={entries.find((e) => e.id === next.entryId)!.plannedSets} units={settings.units}
-            onLog={() => log(next)} onEdit={() => setEditing({ id: next.id, field: 'weight' })} />
+            onLog={() => { if (next.weight == null || next.reps == null || !justLogged(lastLogged)) log(next); }} onEdit={() => setEditing({ id: next.id, field: 'weight' })} />
         ) : (
-          <div className="next"><span className="grow"><h3>Every set is logged</h3></span><button className="btn primary big" onClick={finish} disabled={logged === 0}>Finish</button></div>
+          <div className="next"><span className="grow"><h3>Every set is logged</h3></span><button className="btn primary big" onClick={() => { if (!justLogged(lastLogged)) void finish(); }} disabled={logged === 0}>Finish</button></div>
         )}
       </footer>
 

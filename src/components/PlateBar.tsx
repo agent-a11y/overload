@@ -1,5 +1,5 @@
 import type { Settings, Units } from '../db/types';
-import { platesPerSide, snap } from '../engine/loads';
+import { platesPerSide, snap, type Grid } from '../engine/loads';
 
 const [RED, BLUE, YELLOW, GREEN, WHITE, GREY, STEEL] = ['#d8352f', '#2f6fd0', '#f2b81c', '#2f9e5b', '#f4f0e8', '#8f877b', '#c9c1b4'];
 /** Standard bumper and competition colours. */
@@ -9,11 +9,12 @@ const COLOURS: Record<Units, Record<number, string>> = {
 };
 
 /** One side of the bar, drawn the way it is loaded: collar first, then plates outward. */
-export function PlateBar({ weight, settings, increment }: { weight: number; settings: Settings; increment: number }) {
-  const { barWeight: bar, plates, units } = settings;
+export function PlateBar({ weight, settings, grid }: { weight: number; settings: Settings; grid: Grid }) {
+  const { units } = settings;
+  const { bar, plates } = grid.barbell!;
   const side = platesPerSide(weight, { bar, plates });
   if (!side) {
-    const near = snap(weight, { increment, min: bar, barbell: { bar, plates } });
+    const near = snap(weight, grid);
     return <p className="small dim plate-text">{weight < bar ? `Lighter than the ${bar} ${units} bar.` : `Your plates cannot make ${weight}. The nearest is ${near} ${units}.`}</p>;
   }
   const biggest = Math.max(...plates);
@@ -26,7 +27,7 @@ export function PlateBar({ weight, settings, increment }: { weight: number; sett
         ))}
         <i className="plate-bar end" />
       </span>
-      <span className="small"><span className="num plate-list">{side.length ? side.join(' + ') : 'Empty bar'}</span>{side.length > 0 && <span className="dim"> each side</span>}</span>
+      <span className="small"><span className="num plate-list">{side.length ? side.join(' + ') : 'Empty bar'}</span>{side.length > 0 && <span className="dim"> each side</span>}{bar !== settings.barWeight && <span className="dim">, {bar} {units} bar</span>}</span>
     </div>
   );
 }

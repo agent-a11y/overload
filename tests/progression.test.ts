@@ -10,11 +10,11 @@ const added: Grid = { increment: 5, min: 0, barbell: null };
 /** A past session: weight, reps per set. */
 const did = (weight: number, reps: number[], more: Partial<Performance> = {}): Performance => ({
   sessionId: 's', date: '2026-12-01', lowEnergy: false, deload: false, repMin: 8, repMax: 12, amrap: false,
-  plannedSets: reps.length, sets: reps.map((r) => ({ weight, reps: r, target: 8 })), rir: null, ...more,
+  plannedSets: reps.length, sets: reps.map((r) => ({ weight, reps: r, target: 8 })), rir: null, rebuild: false, ...more,
 });
 /** History is newest first. */
 const next = (history: Performance[], more: Partial<RecommendInput> = {}) => recommend({
-  equipment: 'barbell', grid: barbell, repMin: 8, repMax: 12, amrap: false, sets: 3, deload: false, lowEnergy: false, history, ...more,
+  equipment: 'barbell', grid: barbell, repMin: 8, repMax: 12, amrap: false, sets: 3, deload: false, lowEnergy: false, steady: false, history, ...more,
 });
 
 describe('rule 1: no history', () => {
@@ -281,4 +281,58 @@ test('every recommendation has a one-line reason', () => {
 test('the same history always gives the same answer', () => {
   const h = [did(185, [10, 9, 9]), did(180, [12, 12, 12])];
   expect(next(h)).toEqual(next(structuredClone(h)));
+});
+
+describe('a stall that cannot take weight off', () => {
+  const pullUp = { equipment: 'bodyweight', grid: added } as const;
+  const flat = [did(0, [10, 9, 8]), did(0, [10, 9, 8]), did(0, [10, 9, 8])];
+  test('goes back to the rep minimum once', () => {
+    expect(next(flat, pullUp)).toMatchObject({ rule: 'stalled', weight: 0, targets: [8, 8, 8] });
+  });
+  test('then builds up again instead of repeating the minimum', () => {
+    expect(next([did(0, [8, 8, 8], { rebuild: true }), ...flat], pullUp)).toMatchObject({ rule: 'in-range', targets: [9, 9, 9] });
+    expect(next([did(0, [9, 9, 9]), did(0, [8, 8, 8], { rebuild: true }), ...flat], pullUp)).toMatchObject({ rule: 'in-range', targets: [10, 10, 10] });
+  });
+  test('works the same on the lightest dumbbell', () => {
+    const light = [5, 5, 5].map((w) => did(w, [10, 9, 9]));
+    const on = { equipment: 'dumbbell', grid: dumbbell } as const;
+    expect(next(light, on)).toMatchObject({ rule: 'stalled', weight: 5 });
+    expect(next([did(5, [8, 8, 8], { rebuild: true }), ...light], on)).toMatchObject({ rule: 'in-range', weight: 5, targets: [9, 9, 9] });
+  });
+  test('three flat sessions after the rebuild are a new stall', () => {
+    expect(next([did(0, [8, 8, 8]), did(0, [8, 8, 8]), did(0, [8, 8, 8], { rebuild: true }), ...flat], pullUp).rule).toBe('stalled');
+  });
+});
+
+describe('a weight lighter than the bar', () => {
+  test('is kept after a miss, never raised to the empty bar', () => {
+    expect(next([did(40, [9, 8, 7])])).toMatchObject({ rule: 'missed', weight: 40 });
+    expect(next([did(40, [9, 8, 7]), did(40, [9, 8, 7])]).weight).toBe(40);
+  });
+  test('is never raised by a deload or a low-energy day', () => {
+    expect(next([did(40, [9, 9, 9])], { deload: true }).weight).toBe(40);
+    expect(next([did(40, [9, 9, 9])], { lowEnergy: true }).weight).toBe(40);
+  });
+});
+
+describe('held steady: jumps and carries', () => {
+  test('reps stay where the program put them', () => {
+    const jump = did(0, [3, 3, 3, 3], { repMin: 3, repMax: 3 });
+    expect(next([jump, jump, jump, jump], { equipment: 'bodyweight', grid: added, repMin: 3, repMax: 3, sets: 4, steady: true }))
+      .toMatchObject({ rule: 'steady', weight: 0, targets: [3, 3, 3, 3], stalled: false, suggestLoad: null });
+  });
+  test('weight stays at what was used last time, up or down', () => {
+    const carry = (w: number) => did(w, [1, 1, 1], { repMin: 1, repMax: 1, rir: 4 });
+    const on = { equipment: 'dumbbell', grid: dumbbell, repMin: 1, repMax: 1, steady: true } as const;
+    expect(next([carry(60), carry(60), carry(60)], on)).toMatchObject({ rule: 'steady', weight: 60, targets: [1, 1, 1] });
+    expect(next([carry(70), carry(60)], on).weight).toBe(70);
+    expect(next([carry(45), carry(45), carry(45)], on)).toMatchObject({ weight: 45, targets: [1, 1, 1] });
+  });
+  test('the first time, a deload and a low-energy day work as usual', () => {
+    const on = { equipment: 'dumbbell', grid: dumbbell, repMin: 1, repMax: 1, steady: true } as const;
+    const carry = did(60, [1, 1, 1], { repMin: 1, repMax: 1 });
+    expect(next([], on)).toMatchObject({ rule: 'no-history', weight: null, reason: 'First time. Pick the weight you want. It stays there until you change it.' });
+    expect(next([carry], { ...on, deload: true })).toMatchObject({ rule: 'deload', weight: 35 });
+    expect(next([carry], { ...on, lowEnergy: true })).toMatchObject({ rule: 'low-energy', weight: 60 });
+  });
 });

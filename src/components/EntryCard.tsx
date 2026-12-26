@@ -4,7 +4,7 @@ import type { Exercise, SessionEntry, SetLog, Settings } from '../db/types';
 import type { RecordEvent } from '../engine/records';
 import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
 import { formatDuration, toDisplay } from '../lib/units';
-import { incrementFor } from '../db/setup';
+import { gridFor } from '../workout/history';
 import { addSet, fillOpenSets, moveEntry, skipEntry, swapEntry } from '../workout/session';
 import { ExerciseForm } from './ExerciseForm';
 import { ExercisePicker } from './ExercisePicker';
@@ -50,7 +50,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
           {entry.rec.suggestLoad != null && first && first.at == null && first.weight === 0 && (
             <button className="btn wide" onClick={() => fillOpenSets(entry.id, { weight: entry.rec.suggestLoad, reps: entry.repMin })}>Add {formatLoadUnit(entry.rec.suggestLoad, undefined, units)}</button>
           )}
-          {exercise.equipment === 'barbell' && onBar?.weight != null && <PlateBar weight={toDisplay(onBar.weight, units)} settings={settings} increment={incrementFor(exercise, settings)} />}
+          {exercise.equipment === 'barbell' && onBar?.weight != null && <PlateBar weight={toDisplay(onBar.weight, units)} settings={settings} grid={gridFor(exercise, settings)} />}
           <table className="sets">
             <thead><tr><th scope="col">Set</th><th scope="col">Last time</th><th scope="col">{exercise.equipment === 'dumbbell' ? `${units} each` : units} × reps</th><th scope="col"><span className="sr">Done</span></th></tr></thead>
             <tbody>

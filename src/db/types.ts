@@ -24,6 +24,10 @@ export interface Exercise {
   equipment: Equipment;
   /** Weight step in the display unit. Null means the default for the equipment type. */
   increment: number | null;
+  /** Barbell lifts on another bar, such as an EZ bar: its weight in the display unit. Empty means the bar in Settings. */
+  barWeight?: number | null;
+  /** Jumps, carries and the like: repeat last time's weight and the program's reps, never progress. */
+  steady?: boolean;
   /** Seat height, pin position and so on. */
   notes: string;
   custom: boolean;
@@ -97,7 +101,7 @@ export interface Session {
 
 export type RuleName =
   | 'no-history' | 'deload' | 'missed' | 'missed-twice' | 'topped'
-  | 'stalled' | 'in-range' | 'amrap' | 'low-energy' | 'new-range';
+  | 'stalled' | 'in-range' | 'amrap' | 'low-energy' | 'new-range' | 'steady';
 
 export interface StoredRecommendation {
   rule: RuleName;
@@ -191,6 +195,8 @@ export interface Settings {
   increments: Record<Equipment, number>;
   volume: Partial<Record<Muscle, VolumeBand>>;
   lastBackupAt: number | null;
+  /** Which corrections to the built-in exercises this data has had. See db/repair.ts. */
+  library: number;
   createdAt: number;
   /** Which strength standards to rate against. Null until chosen. */
   sex: Sex | null;

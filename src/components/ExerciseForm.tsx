@@ -4,7 +4,7 @@ import { incrementFor } from '../db/setup';
 import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../db/types';
 import { guessDetails, nameKey } from '../import/names';
 import { newId } from '../lib/id';
-import { NumberInput, Sheet, toast } from './ui';
+import { NumberInput, Sheet, toast, Toggle } from './ui';
 import { useSettings } from './hooks';
 
 export const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -42,6 +42,8 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
   const [secondary, setSecondary] = useState<Muscle[]>(exercise?.secondary ?? []);
   const [equipment, setEquipment] = useState<Equipment>(exercise?.equipment ?? guess.equipment);
   const [increment, setIncrement] = useState<number | null>(exercise?.increment ?? null);
+  const [barWeight, setBarWeight] = useState<number | null>(exercise?.barWeight ?? null);
+  const [steady, setSteady] = useState(exercise?.steady ?? false);
   const [notes, setNotes] = useState(exercise?.notes ?? '');
   const [error, setError] = useState('');
 
@@ -52,7 +54,8 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
     if (clash && clash.id !== exercise?.id) return setError(`You already have ${clash.name}.`);
     const record: Exercise = {
       ...(exercise ?? { id: newId(), custom: true, aliases: [] }),
-      name: name.trim(), key, primary, equipment, increment, notes: notes.trim(),
+      name: name.trim(), key, primary, equipment, increment, steady, notes: notes.trim(),
+      barWeight: equipment === 'barbell' ? barWeight : null,
       secondary: secondary.filter((m) => m !== primary),
     };
     await db.exercises.put(record);
@@ -85,6 +88,20 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
               {increment != null && <> · <button className="yellow" onClick={() => setIncrement(null)}>Use default</button></>}</p></div>
           <NumberInput label="Weight step" min={0.25} max={100} value={increment ?? incrementFor({ equipment, increment: null }, settings)} onCommit={setIncrement} />
           <span className="dim">{settings.units}</span>
+        </div>
+        {equipment === 'barbell' && (
+          <div className="row">
+            <div className="grow"><h3>Bar weight</h3>
+              <p className="dim small">{barWeight == null ? 'The bar in Settings' : 'This exercise only'}
+                {barWeight != null && <> · <button className="yellow" onClick={() => setBarWeight(null)}>Use default</button></>}</p></div>
+            <NumberInput label="Bar weight" max={200} value={barWeight ?? settings.barWeight} onCommit={setBarWeight} />
+            <span className="dim">{settings.units}</span>
+          </div>
+        )}
+        <div className="row">
+          <div className="grow"><h3>Keep it steady</h3>
+            <p className="dim small">Same weight and reps every time. For jumps and carries.</p></div>
+          <Toggle label="Keep it steady" checked={steady} onChange={setSteady} />
         </div>
         <label className="field"><span>Machine notes</span>
           <textarea className="input" rows={2} placeholder="Seat 4, pin 7" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>

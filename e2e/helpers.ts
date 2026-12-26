@@ -23,6 +23,8 @@ export async function enterWeight(page: Page, weight: string) {
 export async function logNext(page: Page) {
   const done = page.locator('.log[aria-pressed="true"]');
   const before = await done.count();
+  // A second tap within half a second is ignored, so go at a person's pace.
+  await page.waitForTimeout(550);
   await dock(page).getByRole('button', { name: 'Log set' }).click();
   await expect(done).toHaveCount(before + 1);
 }

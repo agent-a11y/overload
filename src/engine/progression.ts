@@ -6,7 +6,7 @@ import type { Performance, Recommendation, RecommendInput } from './types';
 /*
  * Double progression inside each exercise's rep range, adjusted by reps in reserve.
  * Pure and deterministic: the same history always gives the same answer.
- * Rules are checked in this order: no history, deload, missed, topped, stalled, in range.
+ * Rules are checked in this order: no history, deload, held steady, missed, topped, stalled, in range.
  */
 
 /** Reps every set needs before weight goes up. Small lifts earn a big jump with extra reps. */
@@ -33,9 +33,10 @@ function closestRange(normal: Performance[], i: RecommendInput): Performance[] {
 
 const missedRange = (p: Performance, repMin: number) => p.sets.some((s) => s.reps < repMin);
 
-/** A kept weight never creeps up: off-grid numbers round down. */
+/** A kept weight never creeps up: off-grid numbers round down, and one below the lightest step stays as it is. */
 function keep(weight: number, grid: Grid): number {
-  return weight === 0 ? 0 : snap(weight, grid, 'down') || snap(weight, grid);
+  const down = snap(weight, grid, 'down');
+  return down > 0 && down < weight ? down : weight;
 }
 
 /** A cut always removes at least one step, unless the weight is already at the bottom. */
@@ -51,9 +52,13 @@ function missesInARow(pool: Performance[], repMin: number): number {
   return n;
 }
 
-/** True when the last few sessions at one weight never beat an earlier one in total reps or estimated 1RM. */
+/**
+ * True when the last few sessions at one weight never beat an earlier one in total reps or estimated 1RM.
+ * A rebuild starts a new count. Without that, a lift with no weight to take off would look stalled forever.
+ */
 function isStalled(pool: Performance[], cfg: ProgressionConfig): boolean {
-  const recent = pool.slice(0, cfg.stallSessions).reverse();
+  const rebuilt = pool.findIndex((p) => p.rebuild);
+  const recent = pool.slice(0, rebuilt < 0 ? cfg.stallSessions : Math.min(cfg.stallSessions, rebuilt + 1)).reverse();
   if (recent.length < cfg.stallSessions) return false;
   const weight = sessionWeight(recent[0]!);
   if (recent.some((p) => sessionWeight(p) !== weight)) return false;
@@ -97,14 +102,14 @@ export function recommend(input: RecommendInput, cfg: ProgressionConfig = PROGRE
   if (!basis) {
     return make(bodyweight
       ? { rule: 'no-history', weight: 0, targets: atMin, reason: `First time. Bodyweight only, aiming for ${repMin} reps a set.` }
-      : { rule: 'no-history', weight: null, targets: atMin, reason: `First time. Pick a weight you can lift ${repMin} times with about 2 left in the tank.` });
+      : { rule: 'no-history', weight: null, targets: atMin, reason: input.steady ? 'First time. Pick the weight you want. It stays there until you change it.' : `First time. Pick a weight you can lift ${repMin} times with about 2 left in the tank.` });
   }
 
   const last = sessionWeight(basis);
 
   // Rule 2: deload week.
   if (input.deload) {
-    const weight = last === 0 ? 0 : snap(last * cfg.deloadShare, grid);
+    const weight = last === 0 ? 0 : Math.min(last, snap(last * cfg.deloadShare, grid));
     return make({ rule: 'deload', basis, weight, targets: atMin, reason: last === 0 ? `Deload week. Stop at ${repMin} reps.` : `Deload week: ${Math.round(cfg.deloadShare * 100)}% of ${last}, for ${repMin} reps.` });
   }
 
@@ -117,6 +122,14 @@ export function recommend(input: RecommendInput, cfg: ProgressionConfig = PROGRE
     const kept = keep(last, grid);
     const easy = basis!.rir != null && basis!.rir >= cfg.easyRir;
     const rounded = kept !== last ? ` ${last} rounds to ${kept}.` : '';
+
+    if (input.steady) {
+      return make({
+        rule: 'steady', basis, weight: kept,
+        targets: each((i) => Math.min(repMax, Math.max(repMin, (basis!.sets[i] ?? basis!.sets.at(-1)!).reps))),
+        reason: last > 0 ? `Held steady: same weight and reps as last time. Go heavier when you want to.${rounded}` : 'Held steady: the same reps every time.',
+      });
+    }
 
     if (newRange && missedRange(basis!, repMin)) {
       return make({

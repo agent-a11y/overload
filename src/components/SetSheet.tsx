@@ -74,7 +74,7 @@ export function SetSheet({ set, entry, exercise, settings, start, hasDrops, offe
             <button aria-label={`More ${f}`} onClick={() => step(f, 1)}><Icon name="plus" /></button>
           </div>
         ))}
-        {exercise.equipment === 'barbell' && weight != null && <PlateBar weight={weight} settings={settings} increment={grid.increment} />}
+        {exercise.equipment === 'barbell' && weight != null && <PlateBar weight={weight} settings={settings} grid={grid} />}
         <div className="keypad" role="group" aria-label={`Number pad for ${field}`}>
           {KEYS.map((k) => (
             <button key={k} className="num" aria-label={k === 'erase' ? 'Erase' : k} disabled={k === '.' && field === 'reps'} onClick={() => press(k)}>

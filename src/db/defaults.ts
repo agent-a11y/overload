@@ -2,6 +2,9 @@ import type { Settings, Units, VolumeBand } from './types';
 
 export const DEFAULT_BAND: VolumeBand = { min: 10, max: 20 };
 
+/** Goes up when built-in exercises were wrong and saved copies need correcting. See db/repair.ts. */
+export const LIBRARY_VERSION = 2;
+
 export const UNIT_DEFAULTS: Record<Units, Pick<Settings, 'barWeight' | 'plates' | 'increments'>> = {
   lb: {
     barWeight: 45,
@@ -24,6 +27,7 @@ export function defaultSettings(now: number): Settings {
     warmupRest: 60,
     volume: {},
     lastBackupAt: null,
+    library: LIBRARY_VERSION,
     createdAt: now,
     sex: null,
     bodyweightExponent: 0.67,

@@ -5,10 +5,11 @@ import type { Grid } from '../engine/loads';
 import type { Performance } from '../engine/types';
 import { toDisplay } from '../lib/units';
 
-export function gridFor(exercise: Pick<Exercise, 'equipment' | 'increment'>, settings: Settings): Grid {
+export function gridFor(exercise: Pick<Exercise, 'equipment' | 'increment' | 'barWeight'>, settings: Settings): Grid {
   const increment = incrementFor(exercise, settings);
   if (exercise.equipment === 'barbell') {
-    return { increment, min: settings.barWeight, barbell: { bar: settings.barWeight, plates: settings.plates } };
+    const bar = exercise.barWeight ?? settings.barWeight;
+    return { increment, min: bar, barbell: { bar, plates: settings.plates } };
   }
   return { increment, min: exercise.equipment === 'bodyweight' ? 0 : increment, barbell: null };
 }
@@ -33,6 +34,7 @@ export async function loadPerformances(exerciseId: string, settings: Settings): 
           repMin: e.repMin, repMax: e.repMax, amrap: e.amrap, plannedSets: e.plannedSets,
           sets: working.map((s) => ({ weight: toDisplay(s.weight ?? 0, settings.units), reps: s.reps!, target: s.targetReps })),
           rir: working.findLast((s) => s.rir != null)?.rir ?? null,
+          rebuild: e.rec.rule === 'stalled',
         } satisfies Performance,
       };
     })

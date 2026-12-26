@@ -16,6 +16,8 @@ export interface Performance {
   sets: { weight: number; reps: number; target: number | null }[];
   /** Reps in reserve on the last set, or null when not answered. */
   rir: number | null;
+  /** The app called a stall here and went back to the rep minimum, so the count starts again. */
+  rebuild: boolean;
 }
 
 export interface RecommendInput {
@@ -28,6 +30,8 @@ export interface RecommendInput {
   sets: number;
   deload: boolean;
   lowEnergy: boolean;
+  /** Never progress: jumps, carries and the like. */
+  steady: boolean;
   /** Newest first. */
   history: Performance[];
 }

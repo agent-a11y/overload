@@ -121,3 +121,75 @@ test('finishing the instant a set is saved never offers to discard it', async ({
   await sheet.getByRole('button', { name: 'Log set' }).click();
   await expect(page.getByRole('dialog', { name: 'Finish now?' })).toBeVisible();
 });
+
+test('a double tap logs one set, and never finishes the workout', async ({ page }) => {
+  await importProgram(page, 'samples/push-pull-legs.json');
+  await page.goto('./#/program');
+  await page.getByRole('link', { name: /Day 2 - Pull/ }).click();
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await enterWeight(page, '135');
+  await page.waitForTimeout(600);
+  const done = page.locator('.log[aria-pressed="true"]');
+  /** Two taps on one spot of the dock, timed inside the page so a slow machine cannot stretch the gap. */
+  const twice = async (name: string) => {
+    await dock(page).getByRole('button', { name }).last().evaluate(async (button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const tap = () => document.elementFromPoint(x + width / 2, y + height / 2)!.closest('button')!.click();
+      tap(); await new Promise((r) => setTimeout(r, 200)); tap();
+    });
+    await page.waitForTimeout(700);
+  };
+  await twice('Log set');
+  await expect(done).toHaveCount(2);
+  // The tick beside a set would log it and take it straight back.
+  await page.locator('tr[data-next] .log').evaluate(async (tick: HTMLButtonElement) => {
+    tick.click(); await new Promise((r) => setTimeout(r, 200)); tick.click();
+  });
+  await page.waitForTimeout(700);
+  await expect(done).toHaveCount(3);
+
+  // Leave one set open in the whole workout. The Finish button takes the place of Log set after it.
+  await page.evaluate(() => new Promise<void>((ready) => {
+    const open = indexedDB.open('overload');
+    open.onsuccess = () => {
+      const t = open.result.transaction('sets', 'readwrite'); const store = t.objectStore('sets');
+      store.getAll().onsuccess = (e) => {
+        const left = (e.target as IDBRequest).result.filter((s: { at: number | null }) => s.at == null);
+        for (const s of left.slice(1)) store.delete(s.id);
+        store.put({ ...left[0], weight: 100, reps: 8 });
+      };
+      t.oncomplete = () => { open.result.close(); ready(); };
+    };
+  }));
+  await page.reload();
+  await expect(dock(page)).toContainText('100 lb × 8');
+  await twice('Log set');
+  await expect(dock(page)).toContainText('Every set is logged');
+  await dock(page).getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
+});
+
+test('an exercise can have its own bar, and can be held steady', async ({ page }) => {
+  await page.goto('./#/exercise/lib-ez-bar-curl');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const form = page.getByRole('dialog');
+  await expect(form.getByLabel('Bar weight')).toHaveValue('25');
+  await form.getByLabel('Bar weight').fill('20');
+  await form.getByRole('switch', { name: 'Keep it steady' }).click();
+  await form.getByRole('button', { name: 'Save exercise' }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(form.getByLabel('Bar weight')).toHaveValue('20');
+  await expect(form.getByRole('switch', { name: 'Keep it steady' })).toBeChecked();
+  await form.getByLabel('Equipment').selectOption('cable');
+  await expect(form.getByLabel('Bar weight')).toHaveCount(0);
+});
+
+test('a bar weight is kept when a plate is tapped straight after typing it', async ({ page }) => {
+  await page.goto('./#/settings');
+  await page.getByLabel('Bar weight').fill('35');
+  await page.getByRole('button', { name: '35', exact: true }).click();
+  await expect(page.getByRole('button', { name: '35', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(page.getByLabel('Bar weight')).toHaveValue('35');
+});

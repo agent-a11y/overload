@@ -18,7 +18,6 @@ const ROWS: Record<Equipment, Row[]> = {
     ['Barbell Shrug', 'traps', ['forearms']],
     ['Barbell Row', 'upper back', ['lats', 'biceps', 'lower back'], ['Bent-Over Row', 'Bent Over Barbell Row', 'Barbell Bent Row']],
     ['Pendlay Row', 'upper back', ['lats', 'biceps', 'lower back'], ['Barbell Pendlay Row']],
-    ['T-Bar Row', 'upper back', ['lats', 'biceps', 'lower back'], ['Landmine Row', 'Landmine T-Bar Row']],
     ['Barbell Deadlift', 'lower back', ['glutes', 'hamstrings', 'traps', 'forearms'], ['Deadlift', 'Conventional Deadlift']],
     ['Sumo Deadlift', 'glutes', ['adductors', 'quads', 'lower back', 'traps'], ['Barbell Sumo Deadlift']],
     ['Trap Bar Deadlift', 'quads', ['glutes', 'hamstrings', 'lower back', 'traps'], ['Hex Bar Deadlift']],
@@ -101,6 +100,8 @@ const ROWS: Record<Equipment, Row[]> = {
     ['Machine Row', 'upper back', ['lats', 'biceps'], ['Seated Machine Row', 'Hammer Strength Row']],
     ['Chest-Supported Machine Row', 'upper back', ['lats', 'biceps', 'rear delts'], ['Chest Supported T-Bar Row']],
     // Loaded at one end of the bar, so it is not a barbell lift for plate maths.
+    // Loaded at one end, so an empty bar and plates per side would be wrong. Log the plates.
+    ['T-Bar Row', 'upper back', ['lats', 'biceps', 'lower back'], ['Landmine Row', 'Landmine T-Bar Row']],
     ['Meadows Row', 'upper back', ['lats', 'biceps', 'rear delts'], ['Landmine Meadows Row', 'One Arm Landmine Row', 'Single Arm Landmine Row']],
     ['High Row Machine', 'lats', ['upper back', 'biceps'], ['Hammer Strength High Row', 'High Row']],
     ['Machine Lat Pulldown', 'lats', ['biceps', 'upper back'], ['Hammer Strength Lat Pulldown', 'Plate Loaded Lat Pulldown']],
@@ -192,6 +193,13 @@ const ROWS: Record<Equipment, Row[]> = {
   ],
 };
 
+/** What sets an exercise apart from others with its equipment. Bar weights are in pounds. */
+const SPECIAL: Record<string, Pick<Exercise, 'barWeight' | 'steady'>> = {
+  'EZ-Bar Curl': { barWeight: 25 },
+  'Box Jump': { steady: true },
+  "Farmer's Carry": { steady: true },
+};
+
 const slug = (name: string) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');
 
 /** The built-in exercises. Ids come from the name, so they stay the same in every install. */
@@ -209,6 +217,7 @@ export const LIBRARY: Exercise[] = Object.entries(ROWS).flatMap(([equipment, row
       increment: null,
       notes: '',
       custom: false,
+      ...SPECIAL[name],
     };
   }),
 );

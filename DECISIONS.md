@@ -24,7 +24,9 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 - **A rest range such as 60-90 uses the longer number.** A rest that cannot be read uses the default. Neither drops the row.
 - **Time-based sets such as "30 sec" are refused** with a reason. The app tracks reps.
 - **File pickers show every file.** iPhones grey out good files when a filter lists a type they do not know. The app checks the contents after you pick and says what is wrong.
-- **Landmine lifts such as Meadows Row count as machine lifts.** The bar is loaded at one end, so an empty-bar weight and plates per side would be wrong. Log the plates you add.
+- **An exercise can have its own bar.** An EZ bar starts at 25 lb and everything else uses the bar in Settings. Trap bars differ too much from gym to gym to guess, so set yours under Edit.
+- **Wrong details in saved data are corrected once,** in `src/db/repair.ts`, on phones and in restored backups. It only touches what still holds the old wrong value.
+- **Landmine lifts such as Meadows Row and T-Bar Row count as machine lifts.** The bar is loaded at one end, so an empty-bar weight and plates per side would be wrong. Log the plates you add.
 - **An unknown name can be marked as another name for an exercise you have.** The app remembers the link.
 
 ## Program and weeks
@@ -37,6 +39,7 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 ## Logger and rest
 
 - **The dock at the bottom always shows the next set** with one big Log button, so most of a workout is one thumb in one place. The tick beside each set does the same.
+- **A second tap within half a second is ignored** when it would log another set, take one back or finish the workout.
 - **A weight you change carries to the sets after it** that still had the old weight. Logged sets never change on their own.
 - **A flagged exercise makes its last working set the drop set:** two drops, each 20% lighter, logged without rest. Any set can be turned into a drop set, or back.
 - **Warm-up sets rest 60 seconds,** not the exercise's full rest. It is a setting.
@@ -59,6 +62,9 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **A session cut short cannot top the range.** Two of three planned sets at 12 reps is "in the range".
 - **Low-energy days use the same weight, never more.** If a cut was due, the lower weight is used.
 - **AMRAP sets keep their weight in deload weeks,** because the spec says it never changes on its own. The target is last time's reps, not one more.
+- **After a stall the count starts again.** With no weight to take off, at bodyweight or on the lightest dumbbell, a lift goes back to the rep minimum once and then builds up.
+- **Jumps and carries are held steady.** They repeat last time's weight and the program's reps, and get no warm-ups. Any exercise can be set this way under Edit.
+- **A weight below the empty bar is kept.** It means you used a lighter bar, so a miss, a deload or a light day never raises it.
 - **At bodyweight,** once every set passes the rep maximum the app offers a button to add one step. It never adds load by itself.
 - **Drop sets do not count** toward progression, records or weekly volume. Only working sets do.
 
