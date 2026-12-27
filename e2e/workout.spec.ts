@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dock, enterWeight, importProgram } from './helpers';
+import { dock, enterWeight, importProgram, logNext } from './helpers';
 
 test('an unfinished workout and its rest survive closing the app', async ({ page, context }) => {
   await page.clock.install({ time: new Date('2026-12-21T17:00:00') });
@@ -192,4 +192,56 @@ test('a bar weight is kept when a plate is tapped straight after typing it', asy
   await expect(page.getByRole('button', { name: '35', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await expect(page.getByLabel('Bar weight')).toHaveValue('35');
+});
+
+test('the timer bar and the header cannot come loose: only the exercise list scrolls', async ({ page }) => {
+  await importProgram(page, 'samples/four-day-16-weeks.xlsx');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await enterWeight(page, '185');
+  await enterWeight(page, '135');
+  await expect(page.getByTestId('rest-timer')).toBeVisible();
+  const height = page.viewportSize()!.height;
+  const pinned = async () => {
+    // iOS moves pinned parts with the page, and can lose track. With a page that cannot move, there is nothing to lose.
+    expect(await page.evaluate(() => { scrollTo(0, 600); const moved = scrollY; scrollTo(0, 0); return moved; })).toBe(0);
+    const [head, bar] = [(await page.locator('.workout-head').boundingBox())!, (await dock(page).boundingBox())!];
+    expect(head.y).toBe(0);
+    expect(Math.round(bar.y + bar.height)).toBe(height);
+  };
+  await pinned();
+  const last = page.getByRole('button', { name: 'Discard workout' });
+  await last.scrollIntoViewIfNeeded();
+  await pinned();
+  // The end of the list is above the bar, not behind it.
+  const [end, bar] = [(await last.boundingBox())!, (await dock(page).boundingBox())!];
+  expect(end.y + end.height).toBeLessThanOrEqual(bar.y);
+  // Opening and closing a sheet leaves the list where it was.
+  const at = () => page.locator('main.workout').evaluate((e) => Math.round(e.scrollTop));
+  const options = page.getByRole('button', { name: /^Options for/ }).last();
+  await options.scrollIntoViewIfNeeded();
+  const before = await at();
+  expect(before).toBeGreaterThan(300);
+  await options.click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await at()).toBe(before);
+  await pinned();
+});
+
+test('after logging, the next set is brought into view between the header and the bar', async ({ page }) => {
+  await importProgram(page, 'samples/four-day-16-weeks.xlsx');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await enterWeight(page, '185');
+  await enterWeight(page, '135');
+  await page.getByRole('button', { name: 'Discard workout' }).scrollIntoViewIfNeeded();
+  await logNext(page);
+  await page.waitForTimeout(900);
+  const [row, head, bar] = await Promise.all([page.locator('tr[data-next]'), page.locator('.workout-head'), dock(page)].map(async (l) => (await l.boundingBox())!));
+  expect(row!.y).toBeGreaterThanOrEqual(head!.y + head!.height);
+  expect(row!.y + row!.height).toBeLessThanOrEqual(bar!.y);
+});
+
+test('pinching does not zoom the app', async ({ page }) => {
+  await page.goto('./#/');
+  await expect(page.locator('html')).toHaveCSS('touch-action', 'pan-x pan-y');
 });
