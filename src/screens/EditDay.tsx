@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { useExercises, useSettings } from '../components/hooks';
 import { Confirm, Icon, NumberInput, Segmented, Sheet, toast, Toggle, TopBar } from '../components/ui';
-import { readDay, saveDay, type Scope } from '../db/editProgram';
+import { addDay, blankDay, NEW_DAY, readDay, saveDay, type DayToEdit, type Scope } from '../db/editProgram';
 import type { Exercise } from '../db/types';
 import { linkNext, moveRow, newRow, rowsEqual, tidyRows, type Row } from '../engine/editDay';
 import { keepDraft, readDraft, type Draft } from '../lib/draft';
@@ -12,23 +12,25 @@ import { formatDuration } from '../lib/units';
 import { back } from '../router';
 import { activeSession } from '../workout/session';
 
-type Day = NonNullable<Awaited<ReturnType<typeof readDay>>>;
-
-export function EditDayScreen({ dayId }: { dayId: string }) {
-  const day = useLiveQuery(() => readDay(dayId), [dayId]);
+/** A day of the plan, or with the id "new" one to add to a week. */
+export function EditDayScreen({ dayId, programId, week }: { dayId: string; programId: string; week: number }) {
+  const day = useLiveQuery(() => (dayId === NEW_DAY ? blankDay(programId, week) : readDay(dayId)), [dayId, programId, week]);
   if (day === undefined) return null;
   if (!day) return <main className="screen"><TopBar fallback="program" /><h1>That day is no longer in the program</h1></main>;
   return <Editor key={dayId} day={day} />;
 }
 
-function Editor({ day: { program, day, rows: savedRows, later } }: { day: Day }) {
+function Editor({ day: { program, day, rows: savedRows, later } }: { day: DayToEdit }) {
+  const adds = day.id === NEW_DAY;
+  const draftKey = adds ? `new-${program.id}-${day.week}` : day.id;
+  const fromDeload = program.deloadWeeks.includes(day.week);
   const saved: Draft = { label: day.label, rows: savedRows };
   const settings = useSettings();
   const exercises = useExercises();
   const open = useLiveQuery(async () => (await activeSession())?.dayId === day.id, [day.id]);
-  const [kept] = useState(() => readDraft(day.id, saved));
+  const [kept] = useState(() => readDraft(draftKey, saved));
   const [draft, setDraft] = useState<Draft>(kept ?? saved);
-  const [scope, setScope] = useState<Scope>('onward');
+  const [scope, setScope] = useState<Scope>(fromDeload ? 'week' : 'onward');
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -39,15 +41,15 @@ function Editor({ day: { program, day, rows: savedRows, later } }: { day: Day })
   const change = (next: Partial<Draft>) => {
     const now = { ...draft, ...next };
     setDraft(now);
-    keepDraft(day.id, saved, now);
+    keepDraft(draftKey, saved, now);
   };
   const setRows = (rows: Row[]) => change({ rows });
   const row = draft.rows.find((r) => r.id === editing);
-  const leave = () => { keepDraft(day.id, saved, null); back(`edit/${program.id}/${day.week}`); };
+  const leave = () => { keepDraft(draftKey, saved, null); back(`edit/${program.id}/${day.week}`); };
   const save = async () => {
     setBusy(true);
     try {
-      const weeks = await saveDay({ dayId: day.id, ...draft, scope });
+      const weeks = adds ? await addDay({ programId: program.id, week: day.week, ...draft, scope }) : await saveDay({ dayId: day.id, ...draft, scope });
       toast(weeks > 1 ? `Saved in ${plural(weeks, 'week')}` : 'Saved');
       leave();
     } catch (e) {
@@ -82,7 +84,7 @@ function Editor({ day: { program, day, rows: savedRows, later } }: { day: Day })
       {program.repeating ? <p className="dim small">This program repeats one week, so a change counts every week.</p> : later > 0 && (
         <div className="stack tight">
           <Segmented label="Which weeks to change" value={scope} onChange={setScope} options={[['onward', `Week ${day.week} and later`], ['week', `Only week ${day.week}`]] as const} />
-          <p className="dim small">{scope === 'onward' ? `Changes this day in ${plural(later + 1, 'week')}. Deload weeks keep their lighter sets.` : 'Every other week stays as it is.'} Finished workouts never change.</p>
+          <p className="dim small">{scope === 'week' ? 'Every other week stays as it is.' : `${adds ? 'Adds' : 'Changes'} this day in ${plural(later + 1, 'week')}. ${fromDeload ? 'Normal weeks keep their own sets and notes.' : 'Deload weeks keep their lighter sets.'}`} Finished workouts never change.</p>
         </div>
       )}
       {changed && <div className="dock-bar"><button className="btn primary big wide" disabled={busy} onClick={save}>{!program.repeating && later > 0 ? `Save for week ${day.week} ${scope === 'onward' ? 'and later' : 'only'}` : 'Save'}</button></div>}

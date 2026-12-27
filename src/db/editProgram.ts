@@ -57,7 +57,23 @@ function check(label: string, rows: Row[]): void {
   }
 }
 
-export async function readDay(dayId: string): Promise<{ program: Program; day: ProgramDay; rows: Row[]; later: number } | null> {
+/** A name twice in one week would make it unclear which day a later change is for. */
+async function checkName(program: Program, label: string, weeks: number[], own: number, except: (days: ProgramDay[]) => string | undefined): Promise<void> {
+  for (const week of weeks) {
+    const days = await daysIn(program.id, week);
+    const skip = except(days);
+    if (days.some((d) => d.id !== skip && same(d.label, label))) throw new Error(`${week === own ? 'This week' : `Week ${week}`} already has a day called ${label.trim()}.`);
+  }
+}
+
+async function checkExercises(rows: Row[]): Promise<void> {
+  const found = await db.exercises.bulkGet([...new Set(rows.map((r) => r.exerciseId))]);
+  if (found.some((e) => !e)) throw new Error('One of these exercises no longer exists. Remove it first.');
+}
+
+export interface DayToEdit { program: Program; day: ProgramDay; rows: Row[]; later: number }
+
+export async function readDay(dayId: string): Promise<DayToEdit | null> {
   const day = await db.programDays.get(dayId);
   const program = day && (await db.programs.get(day.programId));
   if (!day || !program) return null;
@@ -67,19 +83,33 @@ export async function readDay(dayId: string): Promise<{ program: Program; day: P
   return { program, day, rows: await rowsOf(dayId), later };
 }
 
+export const NEW_DAY = 'new';
+/** A day to fill in. It joins the program when it is saved, not before. */
+export async function blankDay(programId: string, week: number): Promise<DayToEdit | null> {
+  const program = await db.programs.get(programId);
+  if (!program) return null;
+  const days = await db.programDays.where({ programId }).toArray();
+  const own = days.filter((d) => d.week === week).length;
+  const highest = Math.max(own, ...days.map((d) => Number(d.label.match(/^day\s*(\d+)/i)?.[1] ?? 0)));
+  return { program, day: { id: NEW_DAY, programId, week, label: `Day ${highest + 1}`, order: own }, rows: [], later: (await laterWeeks(program, week, 'onward')).length };
+}
+
 /** Saves a day. Returns how many weeks were changed. */
 export async function saveDay({ dayId, label, rows, scope }: { dayId: string; label: string; rows: Row[]; scope: Scope }): Promise<number> {
   check(label, rows);
+  await checkExercises(rows);
   return write(async () => {
     const { program, day } = await find(dayId);
     const before = await rowsOf(dayId);
     const after = tidyRows(rows);
     const own = await daysIn(program.id, day.week);
+    const weeks = await laterWeeks(program, day.week, scope);
+    if (!same(label, day.label)) await checkName(program, label, [day.week, ...weeks], day.week, (days) => (days.some((d) => d.id === dayId) ? dayId : counterpart(day, own, days)?.id));
     let changed = 1;
-    for (const week of await laterWeeks(program, day.week, scope)) {
+    for (const week of weeks) {
       const other = counterpart(day, own, await daysIn(program.id, week));
       if (!other) continue;
-      await putRows(other, carryRows({ before, after, target: await rowsOf(other.id), deload: program.deloadWeeks.includes(week) }));
+      await putRows(other, carryRows({ before, after, target: await rowsOf(other.id), deload: program.deloadWeeks.includes(week), fromDeload: program.deloadWeeks.includes(day.week) }));
       if (label.trim() !== day.label) await db.programDays.update(other.id, { label: label.trim() });
       changed++;
     }
@@ -89,17 +119,23 @@ export async function saveDay({ dayId, label, rows, scope }: { dayId: string; la
   });
 }
 
-export async function addDay({ programId, week, label, scope }: { programId: string; week: number; label: string; scope: Scope }): Promise<string> {
+/** Adds a day at the end of the week. Returns how many weeks got it. */
+export async function addDay({ programId, week, label, rows, scope }: { programId: string; week: number; label: string; rows: Row[]; scope: Scope }): Promise<number> {
+  check(label, rows);
+  await checkExercises(rows);
   return write(async () => {
     const program = await db.programs.get(programId);
     if (!program) throw new Error('That program no longer exists.');
-    const ids: string[] = [];
-    for (const w of [week, ...(await laterWeeks(program, week, scope))]) {
-      const days = await daysIn(programId, w);
-      ids.push(newId());
-      await db.programDays.add({ id: ids.at(-1)!, programId, week: w, label: label.trim() || `Day ${days.length + 1}`, order: days.length });
+    const weeks = [week, ...(await laterWeeks(program, week, scope))];
+    await checkName(program, label, weeks, week, () => undefined);
+    const after = tidyRows(rows);
+    const fromDeload = program.deloadWeeks.includes(week);
+    for (const w of weeks) {
+      const day: ProgramDay = { id: newId(), programId, week: w, label: label.trim(), order: (await daysIn(programId, w)).length };
+      await db.programDays.add(day);
+      await putRows(day, w === week ? after : carryRows({ before: [], after, target: [], deload: program.deloadWeeks.includes(w), fromDeload }));
     }
-    return ids[0]!;
+    return weeks.length;
   });
 }
 
@@ -183,9 +219,11 @@ export async function setWeeks(programId: string, weeks: number): Promise<void> 
       await db.programDays.bulkDelete(cut.map((d) => d.id));
       const left = [...new Set(days.map((d) => d.week))].filter((w) => w <= weeks).sort((a, b) => a - b);
       const model = left.findLast((w) => !program.deloadWeeks.includes(w)) ?? left.at(-1)!;
-      for (let w = left.at(-1)! + 1; w <= weeks; w++) for (const d of days.filter((x) => x.week === model)) await copyDay(d, { week: w });
+      for (let w = program.weeks + 1; w <= weeks; w++) for (const d of days.filter((x) => x.week === model)) await copyDay(d, { week: w });
+      // A file can skip week numbers. The program ends with the last week it has.
+      if (weeks < program.weeks) weeks = left.at(-1)!;
     }
-    await db.programs.update(programId, { weeks, deloadWeeks: program.deloadWeeks.filter((w) => w <= weeks) });
+    await db.programs.update(programId, { weeks, ...(weeks ? { deloadWeeks: program.deloadWeeks.filter((w) => w <= weeks) } : {}) });
   });
 }
 

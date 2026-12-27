@@ -4,6 +4,7 @@ import { buildBackup, buildCsv, parseBackup, restoreBackup, type Backup } from '
 import { db } from '../db/db';
 import { updateSettings } from '../db/setup';
 import { formatDate, localDate } from '../lib/dates';
+import { clearDrafts } from '../lib/draft';
 import { plural } from '../lib/format';
 import { useSettings } from './hooks';
 import { ShareButton } from './ShareButton';
@@ -41,6 +42,7 @@ export function BackupSection() {
     setBusy(true);
     try {
       await restoreBackup(pending!);
+      clearDrafts();
       toast('Backup restored');
       setPending(null);
     } catch {

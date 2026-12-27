@@ -24,7 +24,7 @@ const TABS: { path: string; label: string; icon: IconName; owns: string[] }[] = 
 ];
 
 function screenFor(route: string[]): ReactNode {
-  const [name = '', id = '', extra = ''] = route;
+  const [name = '', id = '', extra = '', last = ''] = route;
   switch (name) {
     case 'day': return <DayScreen dayId={id} week={Number(extra)} />;
     case 'workout': return <WorkoutScreen />;
@@ -33,7 +33,7 @@ function screenFor(route: string[]): ReactNode {
     case 'import': return <ImportScreen />;
     case 'new': return <NewProgramScreen />;
     case 'edit': return <EditProgramScreen key={id} programId={id} week={Number(extra) || 1} />;
-    case 'edit-day': return <EditDayScreen dayId={id} />;
+    case 'edit-day': return <EditDayScreen dayId={id} programId={extra} week={Number(last) || 1} />;
     case 'progress': return <ProgressScreen view={id} />;
     case 'session': return <SessionScreen sessionId={id} />;
     case 'exercise': return <ExerciseScreen key={id} exerciseId={id} />;

@@ -24,5 +24,5 @@ export function replace(...parts: (string | number)[]) {
 
 export function back(fallback = '') {
   if (history.length > 1) history.back();
-  else go(fallback);
+  else go(...fallback.split('/'));
 }

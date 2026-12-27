@@ -5,7 +5,6 @@ import { Confirm, Icon, Sheet, toast } from '../components/ui';
 import { db } from '../db/db';
 import type { Program, ProgramDay, Session } from '../db/types';
 import { blockProgress, weekProgress } from '../engine/program';
-import { whyNotReady } from '../db/editProgram';
 import { exportProgram } from '../import/json';
 import { activateProgram, deleteProgram, restartProgram } from '../db/programs';
 import { formatDate } from '../lib/dates';
@@ -50,10 +49,10 @@ export function ProgramScreen() {
       {menu && (
         <Sheet title={menu.name} onClose={() => setMenu(null)}>
           <div className="stack">
-            {!menu.active && <button className="btn primary wide" onClick={async () => { const missing = await whyNotReady(menu.id); if (missing) return toast(missing); await activateProgram(menu.id); setMenu(null); toast(`${menu.name} is now active`); }}>Use this program</button>}
+            {!menu.active && <button className="btn primary wide" onClick={() => activateProgram(menu.id).then(() => { setMenu(null); toast(`${menu.name} is now active`); }, (e: Error) => toast(e.message))}>Use this program</button>}
             <a className="btn wide" href={href('edit', menu.id, menu.currentWeek)}>Edit program</a>
             <ShareButton build={async () => jsonFile(`${safeFileName(menu.name)}.json`, await exportProgram(menu.id))}><Icon name="share" />Export as a file</ShareButton>
-            <button className="btn wide" onClick={async () => { await restartProgram(menu.id); setMenu(null); toast('Back to the first week. Your logs are kept.'); }}>Start again from week 1</button>
+            <button className="btn wide" onClick={() => restartProgram(menu.id).then(() => { setMenu(null); toast('Back to the first week. Your logs are kept.'); }, (e: Error) => toast(e.message))}>Start again from week 1</button>
             <button className="btn danger wide" onClick={() => { setDeleting(menu); setMenu(null); }}><Icon name="trash" />Delete program</button>
           </div>
         </Sheet>

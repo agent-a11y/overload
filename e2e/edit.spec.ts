@@ -50,8 +50,9 @@ test('build a program from nothing and train it', async ({ page }) => {
   await add(page, 'Barbell Back Squat'); await done(page);
   await save(page).click();
   await page.getByRole('button', { name: 'Use this program' }).click();
+  await expect(page.getByText('week 1 of 4')).toBeVisible();
   await page.goto('./#/');
-  await expect(page.getByRole('heading', { name: 'Push' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Push', exact: true })).toBeVisible();
   await expect(page.locator('.plan')).toContainText('4 × 4–6');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.getByRole('region', { name: 'Superset' }).getByRole('article')).toHaveCount(2);
@@ -143,4 +144,41 @@ test('days can be added, moved and removed, and a program copied and shortened',
   await page.goto('./#/program');
   await expect(page.getByText('week 1 of 16')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Short version/ })).toBeVisible();
+});
+
+test('adding a day writes nothing until it is saved, and Cancel puts the weeks back', async ({ page }) => {
+  await importProgram(page, 'samples/four-day-16-weeks.xlsx');
+  await page.goto('./#/program');
+  await page.getByRole('button', { name: 'Program options' }).click();
+  await page.getByRole('link', { name: 'Edit program' }).click();
+  const days = page.locator('.edit-row h3');
+  await expect(days).toHaveCount(4);
+  await page.getByRole('link', { name: 'Add a day' }).click();
+  await expect(page.getByLabel('Day name')).toHaveValue('Day 5');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(days).toHaveCount(4);
+  await page.getByRole('link', { name: 'Add a day' }).click();
+  await add(page, 'Dip'); await done(page);
+  await save(page).click();
+  await expect(days).toHaveCount(5);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(days.last()).toHaveText('Day 5');
+
+  const weeks = page.getByLabel('Weeks', { exact: true });
+  await weeks.fill('4'); await weeks.press('Enter');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(weeks).toHaveValue('16');
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(page.getByRole('heading', { name: 'Week 1 of 16' })).toBeVisible();
+});
+
+test('a deload week is changed on its own unless you say otherwise', async ({ page }) => {
+  await importProgram(page, 'samples/four-day-16-weeks.xlsx');
+  await page.goto('./#/program');
+  await page.getByRole('button', { name: 'Program options' }).click();
+  await page.getByRole('link', { name: 'Edit program' }).click();
+  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next week' }).click();
+  await page.getByRole('link', { name: /^Day 1/ }).click();
+  await page.getByRole('button', { name: /^Move Barbell Bench Press down/ }).click();
+  await expect(save(page)).toHaveText('Save for week 8 only');
 });

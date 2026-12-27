@@ -13,8 +13,10 @@ export const newRow = (exerciseId: string): Row => ({
 });
 
 const FIELDS = ['exerciseId', 'sets', 'repMin', 'repMax', 'amrap', 'rest', 'superset', 'dropSet', 'optional', 'notes'] as const satisfies readonly (keyof Row)[];
-/** What makes a deload week lighter. A change elsewhere never overwrites these. */
+/** What sets a deload week apart from a normal one. It never travels between the two. */
 const DELOAD_OWN = new Set<string>(['sets', 'dropSet', 'notes']);
+/** Together these say how many reps. Half of a range in another week could make nonsense of it. */
+const REPS = ['repMin', 'repMax', 'amrap'] as const;
 
 export const rowsEqual = (a: Row[], b: Row[]): boolean =>
   a.length === b.length && a.every((r, i) => r.id === b[i]!.id && FIELDS.every((f) => r[f] === b[i]![f]));
@@ -53,7 +55,7 @@ export function moveRow(rows: Row[], id: string, direction: 1 | -1): Row[] {
   return blocks[from + direction] ? trade(blocks, from, from + direction).flat() : rows;
 }
 
-function freeTag(rows: Row[]): string {
+function freeTag(rows: Pick<Row, 'superset'>[]): string {
   let n = 1;
   while (rows.some((r) => r.superset === `SS${n}`)) n++;
   return `SS${n}`;
@@ -83,23 +85,36 @@ function pair(rows: Row[], target: Row[]): Map<string, Row> {
 
 /**
  * Makes the change from `before` to `after` in the same day of another week. Only what was changed is
- * changed there, so a week keeps whatever sets it apart. A deload week keeps its own sets, and a new
- * exercise joins it one set lighter.
+ * changed there, so a week keeps whatever sets it apart. Sets and notes do not travel between a deload
+ * week and a normal one, and a new exercise joins a deload week one set lighter.
  */
-export function carryRows({ before, after, target, deload }: { before: Row[]; after: Row[]; target: Row[]; deload: boolean }): Row[] {
+export function carryRows({ before, after, target, deload, fromDeload }: { before: Row[]; after: Row[]; target: Row[]; deload: boolean; fromDeload: boolean }): Row[] {
   if (rowsEqual(before, after)) return target;
   const old = new Map(before.map((r) => [r.id, r]));
   const there = pair(before, target);
+  const travels = (f: keyof Row) => deload === fromDeload || !DELOAD_OWN.has(f);
+
+  // A superset can go by another name there. Find it through a member that did not change, or take a free name.
+  const names = new Map<string, string>();
+  const nameThere = (tag: string | null): string | null => {
+    if (tag == null) return null;
+    const known = names.get(tag) ?? after.flatMap((r) => (r.superset === tag && old.get(r.id)?.superset === tag ? there.get(r.id)?.superset ?? [] : []))[0]
+      ?? freeTag([...target, ...[...names.values()].map((superset) => ({ superset }))]);
+    names.set(tag, known);
+    return known;
+  };
   const place = new Map<string, Row>();
   for (const r of after) {
     const was = old.get(r.id);
     if (!was) {
-      place.set(r.id, { ...r, id: newId(), ...(deload ? { sets: r.sets > 2 ? r.sets - 1 : r.sets, dropSet: false } : {}) });
+      place.set(r.id, { ...r, id: newId(), superset: nameThere(r.superset), ...(deload && !fromDeload ? { sets: r.sets > 2 ? r.sets - 1 : r.sets, dropSet: false } : {}) });
       continue;
     }
     const match = there.get(r.id);
     if (!match) continue;
-    const changes = Object.fromEntries(FIELDS.filter((f) => r[f] !== was[f] && !(deload && DELOAD_OWN.has(f))).map((f) => [f, r[f]]));
+    const changed = new Set<keyof Row>(FIELDS.filter((f) => r[f] !== was[f] && travels(f)));
+    if (REPS.some((f) => changed.has(f))) for (const f of REPS) changed.add(f);
+    const changes = Object.fromEntries([...changed].map((f) => [f, f === 'superset' ? nameThere(r.superset) : r[f]]));
     place.set(r.id, { ...match, ...changes });
   }
 
@@ -121,8 +136,9 @@ export function carryRows({ before, after, target, deload }: { before: Row[]; af
     out = target.flatMap((t) => (paired.has(t.id) ? placeById.get(t.id) ?? [] : [t]));
     after.forEach((r, i) => {
       if (old.has(r.id)) return;
-      const previous = after.slice(0, i).reverse().map((x) => place.get(x.id)?.id).find((id) => id != null && out.some((o) => o.id === id));
-      out.splice(previous == null ? 0 : out.findIndex((o) => o.id === previous) + 1, 0, place.get(r.id)!);
+      const near = (list: Row[]) => out.findIndex((o) => o.id === list.map((x) => place.get(x.id)?.id).find((id) => id != null && out.some((x) => x.id === id)));
+      const [behind, ahead] = [near(after.slice(0, i).reverse()), near(after.slice(i + 1))];
+      out.splice(behind >= 0 ? behind + 1 : ahead >= 0 ? ahead : out.length, 0, place.get(r.id)!);
     });
   }
   return tidyRows(out);

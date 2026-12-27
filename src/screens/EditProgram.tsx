@@ -2,12 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Confirm, Icon, NumberInput, Segmented, Sheet, toast, TopBar } from '../components/ui';
 import { db } from '../db/db';
-import { addDay, copyProgram, createProgram, moveDay, removeDay, setWeeks, whyNotReady, type Scope } from '../db/editProgram';
+import { copyProgram, createProgram, moveDay, NEW_DAY, removeDay, setWeeks, whyNotReady, type Scope } from '../db/editProgram';
 import { activateProgram } from '../db/programs';
 import type { ProgramDay } from '../db/types';
 import { templateWeek } from '../engine/program';
 import { plural } from '../lib/format';
-import { go, href, replace } from '../router';
+import { href, replace } from '../router';
 
 const say = (e: unknown) => toast(e instanceof Error ? e.message : 'That did not work. Try again.');
 
@@ -29,6 +29,8 @@ export function EditProgramScreen({ programId, week: wanted }: { programId: stri
   const [removing, setRemoving] = useState<ProgramDay | null>(null);
   const [cutting, setCutting] = useState<number | null>(null);
   const [name, setName] = useState<string | null>(null);
+  // Counts refusals, to put the saved number back in the box.
+  const [refused, setRefused] = useState(0);
   if (data === undefined) return null;
   if (!data) return <main className="screen"><TopBar fallback="program" /><h1>That program is gone</h1></main>;
 
@@ -43,7 +45,7 @@ export function EditProgramScreen({ programId, week: wanted }: { programId: stri
   const lengthen = async (n: number) => {
     if (n === program.weeks) return;
     if (!program.repeating && n < program.weeks && n >= program.currentWeek) return setCutting(n);
-    try { await setWeeks(program.id, n); toast(n ? plural(n, 'week') : 'Repeats until you stop'); } catch (e) { say(e); }
+    try { await setWeeks(program.id, n); toast(n ? plural(n, 'week') : 'Repeats until you stop'); } catch (e) { say(e); setRefused(refused + 1); }
   };
 
   return (
@@ -53,7 +55,7 @@ export function EditProgramScreen({ programId, week: wanted }: { programId: stri
         <label className="field"><span>Name</span><input className="input" value={name ?? program.name} onChange={(e) => setName(e.target.value)} autoComplete="off"
           onBlur={() => { if (name?.trim()) void db.programs.update(program.id, { name: name.trim() }); setName(null); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         <div className="row"><div className="grow"><h3>Weeks</h3><p className="dim small">{program.repeating ? '0 repeats until you stop' : 'New weeks copy the last normal one'}</p></div>
-          <NumberInput label="Weeks" min={program.repeating ? 0 : 1} max={104} value={program.weeks} onCommit={(n) => void lengthen(Math.round(n))} /></div>
+          <NumberInput key={refused} label="Weeks" min={program.repeating ? 0 : 1} max={104} value={program.weeks} onCommit={(n) => void lengthen(Math.round(n))} /></div>
       </div>
 
       {weeks.length > 1 && (
@@ -74,18 +76,18 @@ export function EditProgramScreen({ programId, week: wanted }: { programId: stri
           );
         })}
       </ul>
-      <button className="btn wide" onClick={() => addDay({ programId: program.id, week, label: '', scope }).then((id) => go('edit-day', id), say)}><Icon name="plus" />Add a day</button>
+      <a className="btn wide" href={href('edit-day', NEW_DAY, program.id, week)}><Icon name="plus" />Add a day</a>
       {more && (
         <div className="stack tight">
           <Segmented label="Which weeks to change" value={scope} onChange={setScope} options={[['onward', `Week ${week} and later`], ['week', `Only week ${week}`]] as const} />
-          <p className="dim small">For adding, moving and removing days. Inside a day you choose again.</p>
+          <p className="dim small">For moving and removing days. Inside a day you choose again.</p>
         </div>
       )}
       <button className="text-btn" onClick={() => db.programs.update(program.id, { deloadWeeks: deload ? program.deloadWeeks.filter((w) => w !== week) : [...program.deloadWeeks, week].sort((a, b) => a - b) })} hidden={program.repeating}>
         {deload ? `Week ${week} is not a deload` : `Make week ${week} a deload`}</button>
       {!program.active && (
         <div className="stack tight">
-          <button className="btn primary big" disabled={missing != null} onClick={async () => { await activateProgram(program.id); toast(`${program.name} is now active`); replace('program'); }}>Use this program</button>
+          <button className="btn primary big" disabled={missing != null} onClick={() => activateProgram(program.id).then(() => { toast(`${program.name} is now active`); replace('program'); }, say)}>Use this program</button>
           {missing && <p className="dim small center">{missing}</p>}
         </div>
       )}
@@ -105,7 +107,7 @@ export function EditProgramScreen({ programId, week: wanted }: { programId: stri
         body={`It leaves the plan ${more && scope === 'onward' ? `in week ${week} and every later week` : more ? `in week ${week} only` : 'for good'}. Workouts you did stay in your history.`}
         onConfirm={() => removeDay({ dayId: removing.id, scope }).then(() => setRemoving(null), (e) => { say(e); setRemoving(null); })} />}
       {cutting != null && <Confirm danger title={`Shorten to ${plural(cutting, 'week')}?`} body={`The plan for ${cutting + 1 === program.weeks ? `week ${program.weeks}` : `weeks ${cutting + 1} to ${program.weeks}`} is removed. Workouts you did stay in your history.`} action="Shorten program"
-        onClose={() => setCutting(null)} onConfirm={() => setWeeks(program.id, cutting).then(() => { setCutting(null); toast(plural(cutting, 'week')); }, (e) => { say(e); setCutting(null); })} />}
+        onClose={() => { setCutting(null); setRefused(refused + 1); }} onConfirm={() => setWeeks(program.id, cutting).then(() => { setCutting(null); toast(plural(cutting, 'week')); }, (e) => { say(e); setCutting(null); })} />}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '../src/db/db';
-import { addDay, copyProgram, createProgram, moveDay, readDay, removeDay, saveDay, setWeeks, whyNotReady } from '../src/db/editProgram';
-import { activateProgram } from '../src/db/programs';
+import { addDay, blankDay, copyProgram, createProgram, moveDay, readDay, removeDay, saveDay, setWeeks, whyNotReady } from '../src/db/editProgram';
+import { activateProgram, deleteProgram, restartProgram } from '../src/db/programs';
 import { ensureSeeded } from '../src/db/setup';
 import { newRow } from '../src/engine/editDay';
 import { weekProgress } from '../src/engine/program';
@@ -78,7 +78,8 @@ describe('saving a day', () => {
 
 describe('days', () => {
   test('are added, moved and removed in this week only or from here on', async () => {
-    await addDay({ programId: program, week: 2, label: 'Day 3 - Legs', scope: 'onward' });
+    expect(await addDay({ programId: program, week: 2, label: 'Day 3 - Legs', rows: [newRow('lib-leg-press')], scope: 'onward' })).toBe(3);
+    expect([await plan(2, 2), await plan(3, 2), await plan(4, 2)]).toEqual([['leg-press 3x8-12'], ['leg-press 2x8-12'], ['leg-press 3x8-12']]);
     expect([await labels(1), await labels(2), await labels(4)].map((l) => l.length)).toEqual([2, 3, 3]);
     await moveDay({ dayId: await dayId(2, 2), direction: -1, scope: 'onward' });
     expect(await labels(2)).toEqual(['Day 1 - Push', 'Day 3 - Legs', 'Day 2 - Pull']);
@@ -95,6 +96,37 @@ describe('days', () => {
   });
 });
 
+describe('days that could be mixed up', () => {
+  test('a new day has a name no week uses, and nothing is written until it is saved', async () => {
+    await addDay({ programId: program, week: 1, label: 'Day 3', rows: [newRow('lib-dip')], scope: 'week' });
+    const before = await db.programDays.count();
+    expect(await blankDay(program, 2)).toMatchObject({ day: { label: 'Day 4', week: 2 }, rows: [], later: 2 });
+    expect(await db.programDays.count()).toBe(before);
+    await expect(addDay({ programId: program, week: 1, label: 'Day 9', rows: [], scope: 'week' })).rejects.toThrow('at least one exercise');
+    expect(await db.programDays.count()).toBe(before);
+  });
+  test('two days of a week cannot get the same name, here or in a later week', async () => {
+    await expect(edit(1, () => ({ label: 'day 2 - pull ' }), 'week')).rejects.toThrow('already has a day called');
+    await expect(addDay({ programId: program, week: 1, label: 'Day 1 - Push', rows: [newRow('lib-dip')], scope: 'week' })).rejects.toThrow('already has a day called');
+    await addDay({ programId: program, week: 4, label: 'Arms', rows: [newRow('lib-dip')], scope: 'week' });
+    await expect(edit(1, () => ({ label: 'Arms' }), 'onward')).rejects.toThrow('Week 4 already has a day called Arms');
+    expect(await edit(1, () => ({ label: 'Arms' }), 'week')).toBe(1);
+  });
+  test('a program whose file had two days with one name can still be edited', async () => {
+    await db.programDays.update(await dayId(1, 1), { label: 'Day 1 - Push' });
+    expect(await edit(1, (d) => ({ rows: d!.rows.map((r) => ({ ...r, rest: 45 })) }), 'week', 1)).toBe(1);
+  });
+  test('an exercise that no longer exists is refused', async () => {
+    await expect(edit(1, (d) => ({ rows: [...d!.rows, newRow('gone')] }), 'week')).rejects.toThrow('no longer exists');
+  });
+  test('editing the deload week from there on leaves the sets of normal weeks alone', async () => {
+    await edit(3, (d) => ({ rows: d!.rows.map((r) => ({ ...r, sets: 1, rest: 30 })) }), 'onward');
+    expect(await plan(3)).toEqual(['barbell-bench-press 1x6-8', 'dumbbell-lateral-raise 1x12-15']);
+    expect(await plan(4)).toEqual(['barbell-bench-press 4x6-8', 'dumbbell-lateral-raise 4x12-15']);
+    expect((await readDay(await dayId(4)))!.rows[0]!.rest).toBe(30);
+  });
+});
+
 describe('programs', () => {
   test('a new one starts empty, is not in use yet, and says what is missing', async () => {
     const id = await createProgram({ name: 'My plan', weeks: 6, days: 3, deloadWeeks: [5] });
@@ -107,6 +139,14 @@ describe('programs', () => {
     expect([await plan(4, 2, id), await plan(5, 2, id)]).toEqual([['barbell-back-squat 3x8-12'], ['barbell-back-squat 2x8-12']]);
     await activateProgram(id);
     expect(await w.startSession({ dayId: await dayId(1, 0, id), week: 1, lowEnergy: false })).toBeTruthy();
+  });
+  test('an unfinished one cannot come into use by a side door', async () => {
+    const id = await createProgram({ name: 'Draft', weeks: 2, days: 1, deloadWeeks: [] });
+    await expect(activateProgram(id)).rejects.toThrow('Day 1 has no exercises yet.');
+    await expect(restartProgram(id)).rejects.toThrow('Day 1 has no exercises yet.');
+    expect((await db.programs.get(program))!.active).toBe(1);
+    await deleteProgram(program);
+    expect((await db.programs.get(id))!.active).toBe(0);
   });
   test('without a number of weeks it repeats', async () => {
     const id = await createProgram({ name: 'Forever', weeks: 0, days: 2, deloadWeeks: [] });
@@ -143,5 +183,19 @@ describe('programs', () => {
     expect((await db.programs.get(id))!.weeks).toBe(0);
     expect(await daysOf(id)).toHaveLength(1);
     await expect(setWeeks(program, 0)).rejects.toThrow('at least one week');
+  });
+  test('repeating for ever keeps the deload weeks', async () => {
+    const id = await createProgram({ name: 'R', weeks: 0, days: 1, deloadWeeks: [] });
+    await db.programs.update(id, { weeks: 8, deloadWeeks: [4, 8] });
+    await setWeeks(id, 0);
+    expect((await db.programs.get(id))!.deloadWeeks).toEqual([4, 8]);
+  });
+  test('shortening only ever removes, also when the file skipped week numbers', async () => {
+    const id = await saveProgram(parseSheets([{ name: 's', rows: [HEAD, ...week(1), ...week(2), ...week(6)] }], 'Gaps'), { resolutions: new Map(), startDate: '2026-12-21' });
+    await setWeeks(id, 5);
+    expect([...new Set((await daysOf(id)).map((d) => d.week))]).toEqual([1, 2]);
+    expect((await db.programs.get(id))!.weeks).toBe(2);
+    await setWeeks(id, 3);
+    expect(await plan(3, 0, id)).toEqual(await plan(2, 0, id));
   });
 });

@@ -36,6 +36,21 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 - **A file with no week information repeats.** The preview asks for a number of weeks; 0 repeats until you stop.
 - **Starting a program again** counts from that moment, so earlier workouts stay in history and do not tick off new days.
 
+## Editing a program
+
+The rules are in `src/engine/editDay.ts` and `src/db/editProgram.ts`.
+
+- **A change goes to this week and every later one,** or to this week only. The Save button says which.
+- **Only what you changed is changed in later weeks.** A week that differs keeps its other numbers. Reps travel as a whole range.
+- **Sets, drop sets and notes do not travel between a deload week and a normal one,** in either direction. An exercise you add joins a deload week one set lighter. Editing a deload week starts on "only this week".
+- **Days are matched by name,** so two days of one week cannot share one. A week without that day is left alone.
+- **Finished and open workouts never change.** Each keeps its own copy of the plan it started with.
+- **A new program is not in use until you say so,** and not while a day is empty.
+- **A new day is written when you save it,** not before.
+- **Unsaved changes to a day stay on the phone** until you save or discard them. They are dropped when the plan underneath has changed.
+- **A repeating program has one week,** so a change there counts every week.
+- **Shortening a program only removes weeks.** Longer copies the last normal week.
+
 ## Logger and rest
 
 - **The dock at the bottom always shows the next set** with one big Log button, so most of a workout is one thumb in one place. The tick beside each set does the same.

@@ -16,11 +16,20 @@ export function readDraft(dayId: string, saved: Draft): Draft | null {
   return null;
 }
 
+/** After a restore the plan is another one, and so are its exercises. */
+export function clearDrafts(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(key(''))) localStorage.removeItem(k);
+  } catch {
+    // Without storage there is nothing to clear.
+  }
+}
+
 export function keepDraft(dayId: string, saved: Draft, draft: Draft | null): void {
   try {
     if (draft) localStorage.setItem(key(dayId), JSON.stringify({ from: JSON.stringify(saved), draft }));
     else localStorage.removeItem(key(dayId));
   } catch {
-    // See above.
+    // Without storage there is nothing to keep.
   }
 }

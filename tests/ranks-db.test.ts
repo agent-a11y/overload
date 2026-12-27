@@ -177,6 +177,7 @@ describe('seasons', () => {
     const seasons = async () => (await loadSeasons(TODAY)).map((s) => [s.from, s.to, s.workouts]);
     expect(await seasons()).toEqual([['2026-06-01', '2026-06-15', 7]]);
     await db.programDays.add({ id: 'd', programId: 'A', week: 1, label: 'Day 1', order: 0 });
+    await db.plannedExercises.add({ id: 'pe', programId: 'A', dayId: 'd', order: 0, exerciseId: BENCH, sets: 3, repMin: 5, repMax: 8, amrap: false, rest: null, superset: null, dropSet: false, optional: false, notes: '' });
     await restartProgram('A');
     expect(await seasons()).toEqual([['2026-06-01', '2026-06-15', 7]]);
     await deleteProgram('A');

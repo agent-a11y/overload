@@ -6,7 +6,7 @@ const row = (exerciseId: string, more: Partial<Row> = {}): Row => ({ id: `r${++n
 /** The same day in a later week: same exercises, rows of its own. */
 const later = (rows: Row[], change: (r: Row) => Partial<Row> = () => ({})) => rows.map((r) => ({ ...r, id: `later-${r.id}`, ...change(r) }));
 const names = (rows: Row[]) => rows.map((r) => r.exerciseId).join(' ');
-const carry = (before: Row[], after: Row[], target: Row[], deload = false) => carryRows({ before, after, target, deload });
+const carry = (before: Row[], after: Row[], target: Row[], deload = false, fromDeload = false) => carryRows({ before, after, target, deload, fromDeload });
 
 describe('carrying a change into a later week', () => {
   const day = [row('bench'), row('row'), row('fly', { superset: 'SS1', dropSet: true }), row('cable-row', { superset: 'SS1' })];
@@ -67,6 +67,58 @@ describe('carrying a change into a later week', () => {
     expect(out[0]!.superset).not.toBeNull();
     expect(out[0]!.superset).not.toBe(out[2]!.superset);
     expect(carry(day, linkNext(day, day[2]!.id, false), later(day)).map((r) => r.superset)).toEqual([null, null, null, null]);
+  });
+});
+
+describe('weeks that differ', () => {
+  test('a rep range travels as a whole, so it can never end up backwards', () => {
+    const a = row('bench', { repMin: 8, repMax: 12 });
+    const heavy = later([a], () => ({ repMin: 4, repMax: 6 }));
+    expect(carry([a], [{ ...a, repMin: 10 }], heavy)[0]).toMatchObject({ repMin: 10, repMax: 12, amrap: false });
+    expect(carry([a], [{ ...a, amrap: true, repMin: null, repMax: null }], heavy)[0]).toMatchObject({ repMin: null, repMax: null, amrap: true });
+    expect(carry([a], [{ ...a, sets: 2 }], heavy)[0]).toMatchObject({ sets: 2, repMin: 4, repMax: 6 });
+  });
+  test('a superset never joins one that week already has', () => {
+    const d = [row('a'), row('b'), row('c'), row('d')];
+    const target = later(d, (r) => (r.exerciseId === 'c' || r.exerciseId === 'd' ? { superset: 'SS1' } : {}));
+    const linked = linkNext(d, d[0]!.id, true);
+    expect(linked[0]!.superset).toBe('SS1');
+    const out = carry(d, linked, target);
+    expect(out[0]!.superset).toBe(out[1]!.superset);
+    expect(out[2]!.superset).toBe(out[3]!.superset);
+    expect(new Set(out.map((r) => r.superset)).size).toBe(2);
+  });
+  test('a pair of new exercises does not join it either', () => {
+    const d = [row('a')];
+    const own = [row('x', { superset: 'SS1' }), row('y', { superset: 'SS1' })];
+    const out = carry(d, [...d, row('b', { superset: 'SS1' }), row('c', { superset: 'SS1' })], [...later(d), ...own]);
+    const tag = (id: string) => out.find((r) => r.exerciseId === id)!.superset;
+    expect(tag('b')).toBe(tag('c'));
+    expect(tag('b')).not.toBe(tag('x'));
+    expect(tag('x')).toBe('SS1');
+  });
+  test('cutting one superset leaves another of that week alone', () => {
+    const d = ['a', 'b', 'c', 'd'].map((x) => row(x, { superset: 'SS1' }));
+    const own = [row('x', { superset: 'SS2' }), row('y', { superset: 'SS2' })];
+    const out = carry(d, linkNext(d, d[1]!.id, false), [...later(d), ...own]);
+    expect(new Set(out.map((r) => r.superset)).size).toBe(3);
+    expect(out[4]!.superset).toBe('SS2');
+  });
+  test('an exercise joining a superset gets the name that superset has there', () => {
+    const d = [row('a', { superset: 'SS1' }), row('b', { superset: 'SS1' }), row('c')];
+    const target = later(d, (r) => (r.superset ? { superset: 'SS7' } : {}));
+    expect(carry(d, linkNext(d, d[1]!.id, true), target).map((r) => r.superset)).toEqual(['SS7', 'SS7', 'SS7']);
+  });
+  test('an exercise added at the end lands at the end, even in a week with nothing in common', () => {
+    const d = [row('bench'), row('row')];
+    expect(names(carry(d, [...d, row('dip')], [row('squat'), row('leg-press')]))).toBe('squat leg-press dip');
+    expect(names(carry(d, [row('dip'), ...d], later(d)))).toBe('dip bench row');
+  });
+  test('light sets and notes of a deload week stay out of normal weeks, but reach other deload weeks', () => {
+    const d = [row('bench', { sets: 2, notes: 'Easy' })];
+    const edited = [{ ...d[0]!, sets: 1, notes: 'Very easy', rest: 45 }];
+    expect(carry(d, edited, later(d, () => ({ sets: 4, notes: 'Push' })), false, true)[0]).toMatchObject({ sets: 4, notes: 'Push', rest: 45 });
+    expect(carry(d, edited, later(d), true, true)[0]).toMatchObject({ sets: 1, notes: 'Very easy', rest: 45 });
   });
 });
 
