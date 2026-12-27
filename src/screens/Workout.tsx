@@ -53,6 +53,13 @@ export function WorkoutScreen() {
     return () => events.forEach((e) => document.removeEventListener(e, unlockAudio));
   }, []);
 
+  // The keyboard can push the whole page up on an iPhone and leave it there.
+  useEffect(() => {
+    const settle = () => scrollTo(0, 0);
+    document.addEventListener('focusout', settle);
+    return () => document.removeEventListener('focusout', settle);
+  }, []);
+
   const next = data ? nextSet(data.entries, data.sets) : null;
   const nextId = next?.id ?? null;
   useEffect(() => {
@@ -110,7 +117,7 @@ export function WorkoutScreen() {
   const finish = async () => { await finishSession(session.id); replace('finish', session.id); };
 
   return (
-    <>
+    <div className="workout-shell">
       <header className="workout-head">
         <Clock startedAt={session.startedAt} />
         <div className="grow"><span className="dim small clip">{[kicker, session.lowEnergy && 'Low energy', session.deload && 'Deload', wake === 'off' && 'Screen may sleep'].filter(Boolean).join(' · ')}</span><h3 className="clip">{title}</h3></div>
@@ -160,7 +167,7 @@ export function WorkoutScreen() {
         <Confirm danger title="Discard this workout?" body={logged ? `${plural(logged, 'logged set')} will be deleted.` : 'Nothing is logged yet, so nothing is lost.'} action="Discard workout"
           onClose={() => setEnding(null)} onConfirm={async () => { await discardSession(session.id); replace(''); }} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -168,14 +175,14 @@ export function WorkoutScreen() {
 function revealSet(setId: string, behavior: ScrollBehavior) {
   const row = document.getElementById(`set-${setId}`)?.getBoundingClientRect();
   const card = document.getElementById(`set-${setId}`)?.closest('.entry')?.getBoundingClientRect();
-  const head = document.querySelector('.workout-head')?.getBoundingClientRect();
-  const dock = document.querySelector('.dock')?.getBoundingClientRect();
-  if (!row || !card || !head || !dock) return;
-  const top = head.bottom + 12;
-  const bottom = dock.top - 12;
+  const list = document.querySelector('main.workout');
+  if (!row || !card || !list) return;
+  const space = list.getBoundingClientRect();
+  const top = space.top + 12;
+  const bottom = space.bottom - 12;
   if (card.top >= top && row.bottom <= bottom) return;
   const nameFits = row.bottom - card.top <= bottom - top;
-  scrollBy({ top: nameFits ? card.top - top : row.bottom - bottom + Math.min(140, (bottom - top) / 3), behavior });
+  list.scrollBy({ top: nameFits ? card.top - top : row.bottom - bottom + Math.min(140, (bottom - top) / 3), behavior });
 }
 
 function Clock({ startedAt }: { startedAt: number }) {

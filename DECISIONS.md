@@ -42,6 +42,8 @@ Choices the spec left open, and the reason for each. The spec is in `docs/spec.m
 - **A second tap within half a second is ignored** when it would log another set, take one back or finish the workout.
 - **A weight you change carries to the sets after it** that still had the old weight. Logged sets never change on their own.
 - **A flagged exercise makes its last working set the drop set:** two drops, each 20% lighter, logged without rest. Any set can be turned into a drop set, or back.
+- **During a workout only the exercise list scrolls,** not the page. iPhones can lose track of pinned parts while a page scrolls, and once drew the rest timer in the middle of the screen. Other screens scroll the page, because iOS 26 can blur the top of an app that never does.
+- **Pinching does not zoom.** It is another way to knock pinned parts out of place.
 - **Warm-up sets rest 60 seconds,** not the exercise's full rest. It is a setting.
 - **No rest starts after the last set of the workout.**
 - **The tone sounds only at the moment rest ends.** If rest ended while the app was away, the timer says how long ago.
