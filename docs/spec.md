@@ -177,66 +177,14 @@ The build is done when:
 
 Finish with a short summary of what was built, what was simplified or skipped, and what I should test on the real phone. The timer tone and the wake lock need a real-device check.
 
-## Addendum: Ranks (phase 9, after the polish pass)
+## Addendum: Ranks
 
-Do not change the progression engine. Rate my strength on each lift against published strength standards, adjusted for bodyweight, and show it as a game-style rank.
+The first version of the ranks (phase 9) rated twelve lifts against numbers from a strength-standards website. That site's licence does not allow its numbers in other apps, so they are gone, and the ranks were reworked. `docs/ranks.md` describes them now.
 
-Rating per lift:
+What still holds from the original request:
 
-- Take my best estimated 1RM for the lift from the last 8 weeks, using working sets of 10 reps or fewer.
-- Adjust for bodyweight: adjusted = e1RM x (referenceBodyweight / myBodyweight) ^ bodyweightExponent
-- myBodyweight = 7-day average from the bodyweight log on the day of the set. If none is logged, ask for it.
-- bodyweightExponent defaults to 0.67 and is a setting. 0 ignores bodyweight, 1 is pure pound-for-pound.
-- referenceBodyweight defaults to 170 lb for men and 145 lb for women. Add a sex setting.
-- Convert adjusted to a rating by straight-line interpolation between the lift's five standards: Beginner 500, Novice 1000, Intermediate 1500, Advanced 2000, Elite 2500. Below Beginner, scale from 0. Above Elite, continue at the Advanced-to-Elite slope and cap at 3000.
-- Tiers: Iron under 500, Bronze 500+, Silver 1000+, Gold 1500+, Platinum 2000+, Diamond 2500+.
-- Store the current rating and the all-time peak. The current rating can go down.
-- For pull-ups and dips, rate bodyweight plus added load.
-
-Overall rank:
-
-- Average of my best-rated lift in each of five groups: horizontal press, overhead press, squat, hinge, pull. Needs at least three groups.
-
-Standards:
-
-- Keep them in src/data/standards.json so I can edit them and add lifts.
-- Map exercise-name variants to one entry. An exercise with no entry is unranked and shows records only.
-- Starting values, men, 1RM in lb (Beginner, Novice, Intermediate, Advanced, Elite):
-
-| Lift | B | N | I | A | E |
-| --- | --- | --- | --- | --- | --- |
-| Bench press | 107 | 154 | 212 | 280 | 353 |
-| Incline bench press | 96 | 138 | 190 | 251 | 317 |
-| Overhead press | 65 | 97 | 137 | 185 | 236 |
-| Squat | 141 | 206 | 287 | 381 | 483 |
-| Front squat | 120 | 170 | 232 | 303 | 379 |
-| Deadlift | 176 | 249 | 340 | 445 | 558 |
-| Romanian deadlift | 121 | 185 | 266 | 361 | 466 |
-| Hip thrust | 84 | 167 | 284 | 432 | 603 |
-| Bent-over row | 89 | 133 | 188 | 253 | 323 |
-| Pull-up (bodyweight + added load) | 164 | 199 | 239 | 284 | 332 |
-| Dumbbell bench press (per dumbbell) | 37 | 58 | 85 | 117 | 153 |
-| JM press | 53 | 92 | 146 | 212 | 286 |
-
-- Starting values, women:
-
-| Lift | B | N | I | A | E |
-| --- | --- | --- | --- | --- | --- |
-| Bench press | 43 | 72 | 112 | 159 | 213 |
-| Squat | 65 | 107 | 161 | 227 | 300 |
-| Deadlift | 91 | 139 | 200 | 273 | 352 |
-| Overhead press | 29 | 47 | 72 | 102 | 135 |
-| Bent-over row | 34 | 58 | 91 | 130 | 175 |
-| Hip thrust | 66 | 124 | 205 | 306 | 421 |
-
-Screens:
-
-- Ranks screen: overall badge and rating, then a card per ranked lift with tier, rating, peak, and the pounds needed for the next tier at my bodyweight.
-- Rank-up moment on the finish screen when a lift or the overall rank crosses a tier.
-- Share card: render my ranks as an image and send it through the share sheet.
-- Credit line on the Ranks screen: standards adapted from Strength Level community data.
-
-Tests:
-
-- A 225 lb bench e1RM rates about 1664 at 160 lb bodyweight and about 1412 at 200 lb.
-- With the exponent at 0, both rate the same.
+- The ranks never change the progression engine. They only read the log.
+- Lifts are adjusted for bodyweight: adjusted = value x (reference bodyweight / your bodyweight) ^ exponent. The exponent defaults to 0.67 and is a setting, and so is the reference bodyweight (170 lb for men, 145 lb for women). Your bodyweight is the 7-day average on the day of the set.
+- Ratings run from 0 to 3000 by straight lines between five levels, and carry on past the top one.
+- Current ratings can go down. All-time peaks are kept.
+- The numbers sit in `src/data/standards.json`, where they can be edited.

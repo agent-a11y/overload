@@ -28,6 +28,8 @@ export interface Exercise {
   barWeight?: number | null;
   /** Jumps, carries and the like: repeat last time's weight and the program's reps, never progress. */
   steady?: boolean;
+  /** Your own Gold mark as a share of the usual one, for a machine that runs heavy or light. Empty means the usual. */
+  rankScale?: number | null;
   /** Seat height, pin position and so on. */
   notes: string;
   custom: boolean;
@@ -97,6 +99,8 @@ export interface Session {
   lowEnergy: boolean;
   deload: boolean;
   timer: RestTimer | null;
+  /** When that run of the program started. Tells one season from the next. */
+  run?: number;
 }
 
 export type RuleName =
@@ -172,15 +176,18 @@ export interface Photo {
 
 export type Sex = 'men' | 'women';
 
-/** Kept up to date from the log. `id` is a lift in data/standards.json, or "overall". */
+/** Kept up to date from the log. `id` is an exercise, "muscle:" and a group, or "overall". */
 export interface StoredRank {
   id: string;
+  kind: 'lift' | 'muscle' | 'overall';
   /** Null when there is nothing from the last 8 weeks to rate. */
   rating: number | null;
   peak: number;
   peakDate: string;
-  /** The set behind the current rating. Weights in pounds. */
-  best: { weight: number; reps: number; date: string; e1rm: number; bodyweight: number | null } | null;
+  /** Lifts only: the set behind the current rating. Weights in pounds. */
+  best: { weight: number; reps: number; date: string; value: number; bodyweight: number | null } | null;
+  /** Muscles only: the exercises behind the current rating, best first. */
+  lifts: string[];
 }
 
 export interface VolumeBand { min: number; max: number }

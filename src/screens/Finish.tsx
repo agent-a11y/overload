@@ -1,15 +1,40 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useSettings } from '../components/hooks';
+import { useExercises, useSettings } from '../components/hooks';
 import { RankPlate } from '../components/RankPlate';
 import { sessionRankUps } from '../db/ranks';
 import { recordFeed } from '../engine/records';
 import { afterFinish, followingWeek, splitDayLabel } from '../engine/program';
+import { groupName, type MuscleGroup, type RankUp } from '../engine/ranks';
 import { plural } from '../lib/format';
 import { formatDuration } from '../lib/units';
 import { replace } from '../router';
 import { RecordRow } from './Records';
 import { useSessionRecords, useWorkout } from '../workout/useWorkout';
+
+/** The best news as a plate, the rest as a list. */
+function RankUps({ ups }: { ups: RankUp[] }) {
+  const exercises = useExercises();
+  const [first, ...rest] = ups;
+  if (!first || !exercises) return null;
+  const name = (u: RankUp) => (u.kind === 'overall' ? 'Overall' : u.kind === 'muscle' ? groupName(u.id as MuscleGroup) : exercises.get(u.id)?.name ?? 'Deleted exercise');
+  return (
+    <section className="rank-up" aria-label="Rank up">
+      <RankPlate rating={first.rating} size={200} />
+      <div className="stack tight center"><h2>{first.kind === 'overall' ? `You are ${first.to.label} overall` : `${name(first)} is ${first.from ? 'now ' : ''}${first.to.label}`}</h2>
+        <p className="dim">{first.from ? `Up from ${first.from.label}` : 'Ranked for the first time'}</p></div>
+      {rest.length > 0 && (
+        <ul className="list">
+          {rest.map((u) => (
+            <li key={`${u.kind}-${u.id}`} className="item"><RankPlate rating={u.rating} size={40} />
+              <span className="grow"><h3>{name(u)}</h3><span className="dim small">{u.from ? `Up from ${u.from.label}` : 'Ranked for the first time'}</span></span>
+              <strong>{u.to.label}</strong></li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function FinishScreen({ sessionId }: { sessionId: string }) {
   const data = useWorkout(sessionId);
@@ -32,12 +57,7 @@ export function FinishScreen({ sessionId }: { sessionId: string }) {
   return (
     <main className="screen finish-screen">
       <div className="stack tight"><p className="dim">{splitDayLabel(session.dayLabel).title}</p><h1>Workout done</h1></div>
-      {ups.map((u) => (
-        <section key={u.name} className="rank-up" aria-label="Rank up">
-          <RankPlate tier={u.to} rating={u.rating} size={200} />
-          <div className="stack tight center"><h2>{u.name === 'Overall' ? `You are ${u.to} overall` : `${u.name} is now ${u.to}`}</h2><p className="dim">Up from {u.from}</p></div>
-        </section>
-      ))}
+      <RankUps ups={ups} />
       <dl className="totals card two">
         <div><dt>duration</dt><dd className="num">{formatDuration(((session.endedAt ?? session.startedAt) - session.startedAt) / 1000)}</dd></div>
         <div><dt>{working.length === 1 ? 'set completed' : 'sets completed'}</dt><dd className="num">{working.length}</dd></div>

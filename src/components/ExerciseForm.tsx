@@ -1,9 +1,15 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db } from '../db/db';
+import { rankConfig } from '../db/ranks';
 import { incrementFor } from '../db/setup';
 import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../db/types';
 import { guessDetails, nameKey } from '../import/names';
+import { bodyweightOn, goldAt } from '../engine/ranks';
+import { standardFor, type StandardKind } from '../engine/standards';
+import { localDate } from '../lib/dates';
 import { newId } from '../lib/id';
+import { fromDisplay, toDisplay } from '../lib/units';
 import { NumberInput, Sheet, toast, Toggle } from './ui';
 import { useSettings } from './hooks';
 
@@ -44,6 +50,7 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
   const [increment, setIncrement] = useState<number | null>(exercise?.increment ?? null);
   const [barWeight, setBarWeight] = useState<number | null>(exercise?.barWeight ?? null);
   const [steady, setSteady] = useState(exercise?.steady ?? false);
+  const [rankScale, setRankScale] = useState<number | null>(exercise?.rankScale ?? null);
   const [notes, setNotes] = useState(exercise?.notes ?? '');
   const [error, setError] = useState('');
 
@@ -54,7 +61,7 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
     if (clash && clash.id !== exercise?.id) return setError(`You already have ${clash.name}.`);
     const record: Exercise = {
       ...(exercise ?? { id: newId(), custom: true, aliases: [] }),
-      name: name.trim(), key, primary, equipment, increment, steady, notes: notes.trim(),
+      name: name.trim(), key, primary, equipment, increment, steady, rankScale, notes: notes.trim(),
       barWeight: equipment === 'barbell' ? barWeight : null,
       secondary: secondary.filter((m) => m !== primary),
     };
@@ -103,11 +110,37 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
             <p className="dim small">Same weight and reps every time. For jumps and carries.</p></div>
           <Toggle label="Keep it steady" checked={steady} onChange={setSteady} />
         </div>
+        <GoldMark exercise={{ key: nameKey(name), aliases: exercise?.aliases, primary, equipment, steady }} scale={rankScale} onChange={setRankScale} />
         <label className="field"><span>Machine notes</span>
           <textarea className="input" rows={2} placeholder="Seat 4, pin 7" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         {error && <p className="red" role="alert">{error}</p>}
         <button className="btn primary wide" onClick={save}>Save exercise</button>
       </div>
     </Sheet>
+  );
+}
+
+const MEASURE: Record<StandardKind, string> = {
+  load: 'Estimated one-rep max', bodyweight: 'One-rep max, counting you', assisted: 'One-rep max, counting you', distance: 'Weight per hand', reps: 'Reps in one set',
+};
+
+/** Machines differ from gym to gym, so where Gold starts can be moved. Every other rank moves with it. */
+function GoldMark({ exercise, scale, onChange }: { exercise: Parameters<typeof standardFor>[0]; scale: number | null; onChange: (scale: number | null) => void }) {
+  const settings = useSettings();
+  const bodyweight = useLiveQuery(async () => bodyweightOn(await db.bodyweight.toArray(), localDate()));
+  const config = rankConfig(settings);
+  const standard = config && standardFor({ ...exercise, rankScale: null }, config.sex);
+  if (!config || !standard || bodyweight === undefined || (bodyweight == null && standard.kind !== 'reps')) return null;
+  const reps = standard.kind === 'reps';
+  const usual = goldAt(standard, bodyweight, config);
+  const shown = (value: number) => Math.round(reps ? value : toDisplay(value, settings.units));
+  return (
+    <div className="row">
+      <div className="grow"><h3>Gold starts at</h3>
+        <p className="dim small">{MEASURE[standard.kind]}. {scale == null ? 'Change it if this one runs heavy or light.' : <button className="yellow" onClick={() => onChange(null)}>Use the usual {shown(usual)}</button>}</p></div>
+      <NumberInput label="Gold starts at" min={1} max={2000} value={shown(usual * (scale ?? 1))}
+        onCommit={(v) => { if (v !== shown(usual * (scale ?? 1))) onChange(v === shown(usual) ? null : (reps ? v : fromDisplay(v, settings.units)) / usual); }} />
+      <span className="dim">{reps ? 'reps' : settings.units}</span>
+    </div>
   );
 }

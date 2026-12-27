@@ -104,16 +104,16 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 
 ## Ranks
 
-Ranks read the log and never feed back into the progression engine. The standards are in `src/data/standards.json` and the maths is in `src/engine/ranks.ts`.
+Ranks read the log and never feed back into the progression engine. How they work and where the numbers come from is in `docs/ranks.md`. The maths is in `src/engine/ranks.ts`, and finding an exercise's numbers is in `src/engine/standards.ts`.
 
 - **The app asks which standards to use** the first time you open Ranks. It does not assume.
 - **Bodyweight comes from the day of the set.** With no weigh-in in the 7 days before it, the last earlier one is used, then the first later one. With none at all, the app asks.
-- **Peaks are replayed from the log each time,** then stored. Deleting a mistyped set also removes the peak it caused, and changing the exponent or reference weight updates old peaks too.
-- **JM press is ranked on its own and counts toward no group,** because the addendum does not place it in one. Set its `group` in the file to change that.
-- **Hip thrust and Romanian deadlift count as hinge, front squat as squat,** and incline and dumbbell bench as horizontal press.
-- **Dips are unranked for now.** The addendum says to rate bodyweight plus load but gives no dip standards. Add a dip entry with `"addBodyweight": true` and it works.
-- **Similar lifts are not lumped together.** Smith machine bench, sumo deadlift and chin-ups are unranked, since the standards are for the named lift. Add a name to an entry's `names` to include it.
-- **A first rating is not a rank up.** The moment on the finish screen is for crossing a tier.
-- **"Pounds to the next tier" is estimated 1RM** at your current bodyweight, not weight on the bar for your usual reps.
-- **The share card shows tiers and ratings only,** never your bodyweight.
-- **JM Press was added to the exercise library,** so it can be imported and ranked.
+- **Peaks are replayed from the log each time,** then stored. Deleting a mistyped set also removes the peak it caused, and moving a Gold mark updates old peaks too.
+- **A muscle uses two lifts,** so one machine that runs light cannot decide it. With only one lift so far, that one stands alone.
+- **An exercise ranks its main muscle only.** A squat ranks quads, not glutes.
+- **The first rank of a muscle or of everything together is news,** and so is each step up. The first rank of a single lift is not, and neither is coming back after a long break.
+- **The line during a workout** names the highest step your planned set reaches, or the next one when it is at most three reps past the plan. It stays away on deload and low-energy days, which are light on purpose.
+- **Ranks update when a workout is finished,** not after every set. With years of sets, that would slow down logging.
+- **Seasons are worked out from the log,** not saved. Every season is measured the same way, and correcting an old workout corrects its season.
+- **"More for Gold I" is one-rep max** at your current bodyweight, not weight on the bar for your usual reps.
+- **The share card shows ranks and ratings only,** never your bodyweight.

@@ -67,7 +67,7 @@ Spreadsheets need these columns, in any order: Week, Day, Exercise, Sets, Reps, 
 - Progression thresholds: `src/engine/config.ts`
 - The progression rules: `src/engine/progression.ts`, with a test for each in `tests/progression.test.ts`
 - Built-in exercises: `src/db/library.ts`
-- Strength standards for ranks: `src/data/standards.json`. Each lift has five one-rep-max weights in pounds, for men, women or both. Add a lift by copying an entry; `names` lists the exercises that count as it.
+- Strength standards for ranks: `src/data/standards.json`. Bench press, squat and deadlift have five one-rep-max weights in pounds for men and women. Other lifts are a share of one of those three. `docs/ranks.md` says where they come from.
 - Why things are the way they are: [DECISIONS.md](DECISIONS.md)
 
 To test your own program files, put them in `import-samples/` and run `npm test`.

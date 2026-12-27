@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { NextUp, RestSlab, RirQuestion } from '../components/Dock';
 import { EntryCard } from '../components/EntryCard';
@@ -7,7 +8,11 @@ import { SetSheet } from '../components/SetSheet';
 import { Confirm, Icon, toast } from '../components/ui';
 import { useExercises, useNow, useSettings } from '../components/hooks';
 import { db } from '../db/db';
-import type { SetLog } from '../db/types';
+import { rankConfig } from '../db/ranks';
+import type { Exercise, SetLog } from '../db/types';
+import { bodyweightOn } from '../engine/ranks';
+import { standardFor } from '../engine/standards';
+import { localDate } from '../lib/dates';
 import { plural } from '../lib/format';
 import { splitDayLabel } from '../engine/program';
 import { formatDuration } from '../lib/units';
@@ -15,6 +20,7 @@ import { href, replace } from '../router';
 import { unlockAudio } from '../workout/audio';
 import { blocks, nextSet, openSets, pendingRir } from '../workout/flow';
 import { addExercise, discardSession, finishSession, logSet, unlogSet } from '../workout/session';
+import { rankNote } from '../workout/rankNote';
 import { useWakeLock } from '../workout/useWakeLock';
 import { useSessionRecords, useWorkout } from '../workout/useWorkout';
 
@@ -32,6 +38,7 @@ export function WorkoutScreen() {
   const settings = useSettings();
   const records = useSessionRecords(data?.session.id);
   const names = useExercises();
+  const ranks = useLiveQuery(async () => ({ stored: new Map((await db.ranks.toArray()).map((r) => [r.id, r.rating])), bodyweight: bodyweightOn(await db.bodyweight.toArray(), localDate()) }));
   const [editing, setEditing] = useState<{ id: string; field: 'weight' | 'reps' } | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -72,6 +79,16 @@ export function WorkoutScreen() {
   const editEntry = editSetRow && entries.find((e) => e.id === editSetRow.entryId);
   const editExercise = editEntry && exercises.get(editEntry.exerciseId);
 
+  const config = rankConfig(settings);
+  /** Light days are light on purpose, so they chase nothing. */
+  const rankFor = (exercise: Exercise) => {
+    if (!config || !ranks || session.deload || session.lowEnergy) return null;
+    const own = sets.filter((s) => s.exerciseId === exercise.id && s.type === 'working');
+    return rankNote({
+      standard: standardFor(exercise, config.sex), rating: ranks.stored.get(exercise.id) ?? null, bodyweight: ranks.bodyweight, config,
+      logged: own.flatMap((s) => (s.at != null && s.reps != null ? [{ weight: s.weight ?? 0, reps: s.reps }] : [])), next: own.find((s) => s.at == null) ?? null,
+    });
+  };
   const log = (s: SetLog) => {
     if (s.weight == null || s.reps == null) return setEditing({ id: s.id, field: s.weight == null ? 'weight' : 'reps' });
     void logSet(s.id, { weight: s.weight, reps: s.reps }).catch((e: Error) => toast(e.message));
@@ -105,7 +122,7 @@ export function WorkoutScreen() {
             const exercise = exercises.get(e.exerciseId);
             return exercise ? [
               <EntryCard key={e.id} entry={e} exercise={exercise} sets={sets.filter((s) => s.entryId === e.id)} settings={settings}
-                nextId={next?.id ?? null} inSuperset={block.length > 1} records={records} originalName={e.swappedFrom ? names?.get(e.swappedFrom)?.name : undefined}
+                nextId={next?.id ?? null} inSuperset={block.length > 1} records={records} rank={rankFor(exercise)} originalName={e.swappedFrom ? names?.get(e.swappedFrom)?.name : undefined}
                 onEdit={(s, field) => setEditing({ id: s.id, field })} onToggle={toggle} onHistory={() => setHistory(exercise.id)} />,
             ] : [];
           });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { db } from '../db/db';
 import type { Exercise, SessionEntry, SetLog, Settings } from '../db/types';
 import type { RecordEvent } from '../engine/records';
+import type { RankNote } from '../workout/rankNote';
 import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
 import { formatDuration, toDisplay } from '../lib/units';
 import { gridFor } from '../workout/history';
@@ -9,13 +10,15 @@ import { addSet, fillOpenSets, moveEntry, skipEntry, swapEntry } from '../workou
 import { ExerciseForm } from './ExerciseForm';
 import { ExercisePicker } from './ExercisePicker';
 import { PlateBar } from './PlateBar';
+import { RankPlate } from './RankPlate';
 import { Icon, Sheet, toast } from './ui';
 
-export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, originalName, records, onEdit, onToggle, onHistory }: {
+export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset, originalName, records, rank, onEdit, onToggle, onHistory }: {
   entry: SessionEntry; exercise: Exercise; sets: SetLog[]; settings: Settings; nextId: string | null; inSuperset: boolean;
   /** Set when this exercise stands in for another one today. */
   originalName?: string;
   records: RecordEvent[];
+  rank: RankNote | null;
   onEdit: (set: SetLog, field: 'weight' | 'reps') => void; onToggle: (set: SetLog) => void; onHistory: () => void;
 }) {
   const [menu, setMenu] = useState(false);
@@ -47,6 +50,10 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
         <>
           <MachineNote exercise={exercise} />
           <p className="reason" data-stalled={entry.rec.stalled || undefined}>{entry.rec.reason}</p>
+          {rank && (
+            <p className="rank-line" data-reached={rank.reached || undefined}><RankPlate rating={rank.step.from} size={26} />
+              <span>{rank.reached ? <strong>{rank.step.label} reached.</strong> : !rank.target && rank.step.label}{rank.target && <> {formatLoad(rank.target.weight, exercise, units)} × {rank.target.reps} gets you {rank.target.step.label}</>}</span></p>
+          )}
           {entry.rec.suggestLoad != null && first && first.at == null && first.weight === 0 && (
             <button className="btn wide" onClick={() => fillOpenSets(entry.id, { weight: entry.rec.suggestLoad, reps: entry.repMin })}>Add {formatLoadUnit(entry.rec.suggestLoad, undefined, units)}</button>
           )}

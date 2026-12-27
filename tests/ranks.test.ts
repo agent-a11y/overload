@@ -1,79 +1,237 @@
 import { describe, expect, test } from 'vitest';
-import { LIBRARY } from '../src/db/library';
 import {
-  adjust, bodyweightOn, computeRanks, GROUPS, liftFor, LIFTS, nextTier, poundsToNext, rankUps, rate, REFERENCE, tierOf, type RankSet,
+  adjust, bodyweightOn, computeRanks, goldAt, GROUPS, moreFor, nextStep, rankMax, rankUps, rate, REFERENCE, stepOf, STEPS, targetFor, tierOf, valueOf,
+  type RankLift, type RankSet,
 } from '../src/engine/ranks';
-import { ExerciseIndex } from '../src/import/names';
+import type { Standard } from '../src/engine/standards';
+import type { MuscleGroup } from '../src/engine/ranks';
 
-const lift = (id: string) => LIFTS.find((l) => l.id === id)!;
-const BENCH = [107, 154, 212, 280, 353];
+/** Made-up levels with round gaps, so expected ratings can be worked out by hand. */
+const LEVELS = [100, 150, 200, 270, 330];
 const men = { sex: 'men' as const, exponent: 0.67, reference: 170 };
-const benchAt = (bodyweight: number, exponent = 0.67) => rate(adjust(225, bodyweight, { exponent, reference: 170 }), BENCH);
+const load: Standard = { kind: 'load', levels: LEVELS, like: null };
 
 describe('rating', () => {
-  test('a 225 lb bench rates about 1664 at 160 lb and about 1412 at 200 lb', () => {
-    expect(Math.abs(benchAt(160) - 1664)).toBeLessThan(1.5);
-    expect(Math.abs(benchAt(200) - 1412)).toBeLessThan(1.5);
+  test('each level lands on its own number, with straight lines between and past the top', () => {
+    expect(LEVELS.map((w) => rate(w, LEVELS))).toEqual([500, 1000, 1500, 2000, 2500]);
+    expect(rate(0, LEVELS)).toBe(0);
+    expect(rate(50, LEVELS)).toBeCloseTo(250, 6);
+    expect(rate(175, LEVELS)).toBeCloseTo(1250, 6);
+    expect(rate(360, LEVELS)).toBeCloseTo(2750, 6);
+    expect(rate(900, LEVELS)).toBe(3000);
   });
-  test('with the exponent at 0, both rate the same', () => {
-    expect(benchAt(160, 0)).toBe(benchAt(200, 0));
-    expect(adjust(225, 160, { exponent: 0, reference: 170 })).toBe(225);
-  });
-  test('with the exponent at 1 it is pure pound for pound', () => {
+  test('the same weight rates higher at a lower bodyweight, and the same with the exponent at 0', () => {
+    expect(adjust(200, 150, men)).toBeGreaterThan(200);
+    expect(adjust(200, 170, men)).toBe(200);
+    expect(adjust(200, 150, { exponent: 0, reference: 170 })).toBe(200);
     expect(adjust(200, 100, { exponent: 1, reference: 170 })).toBeCloseTo(340, 6);
-  });
-  test('each standard lands on its own number', () => {
-    expect(BENCH.map((w) => rate(w, BENCH))).toEqual([500, 1000, 1500, 2000, 2500]);
-  });
-  test('straight lines between, from zero below, and on past Elite up to 3000', () => {
-    expect(rate(0, BENCH)).toBe(0);
-    expect(rate(53.5, BENCH)).toBeCloseTo(250, 6);
-    expect(rate(183, BENCH)).toBeCloseTo(1250, 6);
-    expect(rate(353 + 36.5, BENCH)).toBeCloseTo(2750, 6);
-    expect(rate(353 + 73, BENCH)).toBe(3000);
-    expect(rate(900, BENCH)).toBe(3000);
-  });
-});
-
-describe('tiers', () => {
-  test.each([[0, 'Iron'], [499, 'Iron'], [500, 'Bronze'], [999, 'Bronze'], [1000, 'Silver'], [1500, 'Gold'], [2000, 'Platinum'], [2499, 'Platinum'], [2500, 'Diamond'], [3000, 'Diamond']])('%i is %s', (rating, tier) => {
-    expect(tierOf(rating)).toBe(tier);
-  });
-  test('the next tier, until there is none', () => {
-    expect(nextTier(1664)).toEqual({ tier: 'Platinum', at: 2000 });
-    expect(nextTier(120)).toEqual({ tier: 'Bronze', at: 500 });
-    expect(nextTier(2500)).toBeNull();
-  });
-  test('pounds to the next tier take bodyweight into account', () => {
-    // At 170 lb the numbers in the table are exact: 212 to 280 is 68 lb.
-    expect(poundsToNext({ e1rm: 212, rating: 1500, bodyweight: 170, standards: BENCH, config: men })).toBeCloseTo(68, 6);
-    const heavier = poundsToNext({ e1rm: 212, rating: 1500, bodyweight: 200, standards: BENCH, config: men })!;
-    expect(rate(adjust(212 + heavier, 200, men), BENCH)).toBeCloseTo(2000, 6);
-    expect(poundsToNext({ e1rm: 400, rating: 2800, bodyweight: 170, standards: BENCH, config: men })).toBeNull();
-  });
-});
-
-describe('standards file', () => {
-  test('is complete and in order', () => {
-    expect(LIFTS).toHaveLength(12);
-    for (const l of LIFTS) {
-      for (const s of [l.men, l.women]) if (s) { expect(s, l.name).toHaveLength(5); expect([...s].sort((a, b) => a - b), l.name).toEqual(s); }
-      expect(l.men ?? l.women, l.name).toBeDefined();
-      if (l.group) expect(GROUPS, l.name).toContain(l.group);
-    }
-    expect(new Set(LIFTS.map((l) => l.id)).size).toBe(LIFTS.length);
     expect(REFERENCE).toEqual({ men: 170, women: 145 });
   });
-  test('name variants reach one entry', () => {
-    const index = new ExerciseIndex(LIBRARY);
-    for (const [name, id] of [['Bench Press', 'bench-press'], ['Flat Barbell Bench Press', 'bench-press'], ['BB Row', 'bent-over-row'], ['Bent Over Row', 'bent-over-row'], ['Squat', 'squat'], ['RDL', 'romanian-deadlift'],
-      ['Weighted Pull Up', 'pull-up'], ['OHP', 'overhead-press'], ['Military Press', 'overhead-press'], ['DB Bench Press', 'dumbbell-bench-press'], ['JM Press', 'jm-press'], ['Hip Thrust', 'hip-thrust'], ['Front Squat', 'front-squat'], ['Incline Bench Press', 'incline-bench-press'], ['Deadlift', 'deadlift']] as const) {
-      expect(liftFor(index.find(name)!)?.id, name).toBe(id);
+});
+
+describe('what a set is worth', () => {
+  test('up to 10 reps it is the usual estimate', () => {
+    expect(rankMax(200, 1)).toBeCloseTo(200 * (1 + 1 / 30), 6);
+    expect(rankMax(200, 10)).toBeCloseTo(200 * (1 + 10 / 30), 6);
+  });
+  test('from 11 to 20 each rep counts half as much, and more than 20 count as 20', () => {
+    expect(rankMax(120, 16)).toBeCloseTo(120 * (1 + 10 / 30 + 6 / 60), 6);
+    expect(rankMax(120, 20)).toBeCloseTo(180, 6);
+    expect(rankMax(120, 35)).toBe(rankMax(120, 20));
+  });
+  test('another rep or more weight is never worth less', () => {
+    for (let r = 1; r < 20; r++) { expect(rankMax(100, r + 1)).toBeGreaterThan(rankMax(100, r)); expect(rankMax(101, r)).toBeGreaterThan(rankMax(100, r)); }
+  });
+  test('each kind of exercise counts what it should', () => {
+    const of = (kind: Standard['kind'], weight: number, reps: number, bw: number | null = 170) => valueOf(kind, { weight, reps }, bw);
+    expect(of('load', 100, 1)).toBeCloseTo(100 * (1 + 1 / 30), 6);
+    expect(of('bodyweight', 25, 5)).toBeCloseTo(195 * (1 + 5 / 30), 6);
+    expect(of('assisted', 50, 5)).toBeCloseTo(120 * (1 + 5 / 30), 6);
+    expect(of('assisted', 200, 5)).toBe(0);
+    expect(of('distance', 70, 40)).toBe(70);
+    expect(of('reps', 0, 32)).toBe(32);
+    expect(of('reps', 17, 10)).toBeCloseTo(11, 6);
+    expect(of('reps', 0, 12, null)).toBe(12);
+    expect(of('bodyweight', 0, 5, null)).toBeNull();
+  });
+});
+
+describe('steps', () => {
+  test('eighteen of them, three to a tier, counting up from III to I', () => {
+    expect(STEPS).toHaveLength(18);
+    expect(STEPS.slice(0, 4).map((s) => s.label)).toEqual(['Iron III', 'Iron II', 'Iron I', 'Bronze III']);
+    expect(STEPS.at(-1)!.label).toBe('Diamond I');
+    expect(STEPS.map((s) => s.from)).toEqual([...STEPS.map((s) => s.from)].sort((a, b) => a - b));
+  });
+  test.each([[0, 'Iron III'], [166, 'Iron III'], [167, 'Iron II'], [499, 'Iron I'], [500, 'Bronze III'], [1666, 'Gold III'], [1667, 'Gold II'], [1834, 'Gold I'], [2000, 'Platinum III'], [2834, 'Diamond I'], [3000, 'Diamond I']])('%i is %s', (rating, label) => {
+    expect(stepOf(rating).label).toBe(label);
+    expect(tierOf(rating)).toBe(label.split(' ')[0]);
+  });
+  test('the next one, until there is none', () => {
+    expect(nextStep(1500)).toMatchObject({ label: 'Gold II', from: 1667 });
+    expect(nextStep(2900)).toBeNull();
+  });
+});
+
+const TODAY = '2026-12-21';
+const at170 = [{ date: '2026-01-01', weight: 170 }];
+const lifts: RankLift[] = [
+  { id: 'bench', group: 'chest', standard: load }, { id: 'fly', group: 'chest', standard: load }, { id: 'press', group: 'chest', standard: load },
+  { id: 'row', group: 'back', standard: load }, { id: 'ohp', group: 'shoulders', standard: load }, { id: 'curl', group: 'biceps', standard: load },
+  { id: 'ext', group: 'triceps', standard: load }, { id: 'squat', group: 'quads', standard: load },
+  { id: 'pullup', group: 'back', standard: { kind: 'bodyweight', levels: LEVELS, like: null } }, { id: 'raise', group: 'abs', standard: { kind: 'reps', levels: [2, 5, 10, 15, 20], like: null } },
+];
+const set = (liftId: string, date: string, weight: number, reps: number): RankSet => ({ liftId, date, weight, reps });
+/** A single that lands exactly on a rating. */
+const worth = (liftId: string, date: string, rating: number) => {
+  const i = Math.min(4, Math.floor(rating / 500)); const low = i ? LEVELS[i - 1]! : 0;
+  return set(liftId, date, (low + (rating / 500 - i) * (LEVELS[i]! - low)) / (1 + 1 / 30) + 1e-7, 1);
+};
+const compute = (sets: RankSet[], { bodyweights = at170, config = men, today = TODAY } = {}) => computeRanks({ sets, lifts, bodyweights, config, today });
+const lift = (r: ReturnType<typeof compute>, id: string) => r.lifts.find((l) => l.id === id);
+const muscle = (r: ReturnType<typeof compute>, g: MuscleGroup) => r.muscles.find((m) => m.group === g);
+
+describe('a lift', () => {
+  test('takes the best set of the last 8 weeks and no further back', () => {
+    expect(lift(compute([set('bench', '2026-10-27', 185, 8)]), 'bench')!.rating).not.toBeNull(); // 55 days
+    expect(lift(compute([set('bench', '2026-10-26', 185, 8)]), 'bench')!.rating).toBeNull(); // 56 days
+    const r = lift(compute([set('bench', '2026-12-10', 185, 8), set('bench', '2026-12-12', 185, 10), set('bench', '2026-12-12', 135, 20)]), 'bench')!;
+    expect(r.best).toMatchObject({ weight: 185, reps: 10, date: '2026-12-12', bodyweight: 170 });
+    expect(r.rating).toBe(Math.floor(rate(185 * (1 + 10 / 30), LEVELS)));
+  });
+  test('sets above 10 reps count now', () => {
+    expect(lift(compute([set('fly', '2026-12-10', 100, 15)]), 'fly')!.rating).toBe(Math.floor(rate(rankMax(100, 15), LEVELS)));
+  });
+  test('can go down while the peak stays, wherever the peak falls', () => {
+    const r = lift(compute([worth('bench', '2026-03-01', 1200), worth('bench', '2026-06-01', 1800), worth('bench', '2026-12-10', 1400)]), 'bench')!;
+    expect(r).toMatchObject({ rating: 1400, peak: 1800, peakDate: '2026-06-01' });
+  });
+  test('uses the bodyweight from the day of the set, not today’s', () => {
+    const weights = [{ date: '2026-11-10', weight: 160 }, { date: '2026-12-20', weight: 200 }];
+    const r = lift(compute([set('bench', '2026-11-10', 200, 1)], { bodyweights: weights }), 'bench')!;
+    expect(r.rating).toBe(Math.floor(rate(adjust(rankMax(200, 1), 160, men), LEVELS)));
+  });
+  test('pull-ups count you plus the belt, and leg raises count reps whatever you weigh', () => {
+    expect(lift(compute([set('pullup', '2026-12-10', 25, 5)]), 'pullup')!.best!.value).toBeCloseTo(195 * (1 + 5 / 30), 6);
+    const at = (weight: number) => lift(compute([set('raise', '2026-12-10', 0, 10)], { bodyweights: [{ date: '2026-12-01', weight }] }), 'raise')!.rating;
+    expect(at(150)).toBe(1500);
+    expect(at(220)).toBe(1500);
+  });
+  test('waits for a bodyweight when none is logged, instead of guessing', () => {
+    const r = compute([set('bench', '2026-12-10', 185, 8), set('raise', '2026-12-10', 0, 10)], { bodyweights: [] });
+    expect(r.needsBodyweight).toBe(true);
+    expect(r.lifts.map((l) => l.id)).toEqual(['raise']);
+    expect(compute([set('bench', '2026-12-10', 185, 8)], { bodyweights: [], config: { ...men, exponent: 0 } }).lifts).toHaveLength(1);
+  });
+  test('ignores sets of exercises that are not ranked, and sets after the day asked about', () => {
+    expect(compute([set('jump', '2026-12-10', 0, 3)]).lifts).toEqual([]);
+    expect(compute([worth('bench', '2026-12-10', 1500)], { today: '2026-12-01' }).lifts).toEqual([]);
+  });
+});
+
+describe('a muscle', () => {
+  const D = '2026-12-10';
+  test('averages its two best lifts', () => {
+    const r = muscle(compute([worth('bench', D, 1800), worth('fly', D, 1200), worth('press', D, 1600)]), 'chest')!;
+    expect(r).toMatchObject({ rating: 1700, lifts: ['bench', 'press'] });
+  });
+  test('stands on one lift until there is a second', () => {
+    expect(muscle(compute([worth('bench', D, 1800)]), 'chest')).toMatchObject({ rating: 1800, lifts: ['bench'] });
+  });
+  test('drops lifts older than 8 weeks and keeps its peak', () => {
+    const r = muscle(compute([worth('bench', '2026-05-01', 2100), worth('press', '2026-05-01', 1900), worth('bench', D, 1500)]), 'chest')!;
+    expect(r).toMatchObject({ rating: 1500, peak: 2000, peakDate: '2026-05-01', lifts: ['bench'] });
+    expect(muscle(compute([worth('bench', '2026-05-01', 2100)]), 'chest')).toMatchObject({ rating: null, peak: 2100, lifts: [] });
+  });
+});
+
+describe('the overall rank', () => {
+  const D = '2026-12-10';
+  const five = (date: string, rating: number) => ['bench', 'row', 'ohp', 'curl', 'ext'].map((id) => worth(id, date, rating));
+  test('averages the muscles and needs five of them', () => {
+    expect(compute(five(D, 1500).slice(0, 4)).overall).toMatchObject({ rating: null, muscles: 4, peak: null });
+    expect(compute([...five(D, 1500), worth('squat', D, 2100)]).overall).toMatchObject({ rating: 1600, muscles: 6 });
+  });
+  test('keeps its own peak', () => {
+    expect(compute([...five('2026-05-01', 2000), ...five(D, 1000)]).overall).toMatchObject({ rating: 1000, peak: 2000, peakDate: '2026-05-01' });
+  });
+  test('covers every muscle in the app once', () => {
+    const all = GROUPS.flatMap((g) => g.muscles);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(17);
+  });
+});
+
+describe('three years of training', () => {
+  test('gives the same answer as checking every day the slow way, and quickly', () => {
+    let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const day = (n: number) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice(0, 10);
+    const ids = ['bench', 'fly', 'press', 'row', 'ohp', 'curl', 'ext', 'squat'];
+    const sets = Array.from({ length: 1000 }, (_, n) => ids.flatMap((id) => [1, 2, 3].map(() => set(id, day(n), 90 + random() * 120, 1 + Math.floor(random() * 20))))).flat();
+    const started = performance.now();
+    const r = compute(sets, { today: day(999) });
+    expect(performance.now() - started).toBeLessThan(1500);
+    const slow = (id: string, n: number) => Math.max(...sets.filter((s) => s.liftId === id && s.date > day(n - 56) && s.date <= day(n)).map((s) => Math.floor(rate(rankMax(s.weight, s.reps), LEVELS) + 1e-6)));
+    for (const id of ids) expect(lift(r, id)!.rating).toBe(slow(id, 999));
+    expect(lift(r, 'bench')!.peak).toBe(Math.max(...Array.from({ length: 1000 }, (_, n) => slow('bench', n))));
+  });
+});
+
+describe('moving up', () => {
+  const D = '2026-12-10'; const E = '2026-12-14';
+  test('names every step crossed, overall first, then muscles, then lifts', () => {
+    const base = ['row', 'ohp', 'curl', 'ext'].map((id) => worth(id, D, 1500));
+    const ups = rankUps(compute([...base, worth('bench', D, 1490)]), compute([...base, worth('bench', D, 1490), worth('bench', E, 1700)]));
+    expect(ups.map((u) => [u.kind, u.id, u.from?.label, u.to.label])).toEqual([['overall', 'overall', 'Silver I', 'Gold III'], ['muscle', 'chest', 'Silver I', 'Gold II'], ['lift', 'bench', 'Silver I', 'Gold II']]);
+  });
+  test('a first rating places a muscle, and is no fuss for a lift', () => {
+    expect(rankUps(compute([]), compute([worth('bench', D, 1700)]))).toEqual([{ kind: 'muscle', id: 'chest', from: null, to: stepOf(1700), rating: 1700 }]);
+  });
+  test('nothing for a gain inside a step, a drop, or coming back after a long break', () => {
+    expect(rankUps(compute([worth('bench', D, 1510)]), compute([worth('bench', D, 1510), worth('bench', E, 1600)]))).toEqual([]);
+    expect(rankUps(compute([worth('bench', D, 1700)]), compute([worth('bench', E, 1300)]))).toEqual([]);
+    expect(rankUps(compute([worth('bench', '2026-03-01', 1700)]), compute([worth('bench', '2026-03-01', 1700), worth('bench', D, 1300)]))).toEqual([]);
+  });
+});
+
+describe('what it takes to move up', () => {
+  test('how much more, at your bodyweight', () => {
+    // 1500 to 1667 is a third of the way from 200 to 270.
+    expect(moreFor(nextStep(1500)!, 200, load, 170, men)).toBeCloseTo((167 / 500) * 70, 6);
+    const heavier = moreFor(nextStep(1500)!, 200, load, 200, men)!;
+    expect(rate(adjust(200 + heavier, 200, men), LEVELS)).toBeCloseTo(1667, 4);
+    const reps: Standard = { kind: 'reps', levels: [2, 5, 10, 15, 20], like: null };
+    expect(moreFor(nextStep(1500)!, 10, reps, 220, men)).toBeCloseTo((167 / 500) * 5, 6);
+  });
+  test('a set that gets there today: the fewest reps at the planned weight', () => {
+    const at = (rating: number, weight: number, reps: number) => targetFor({ standard: load, rating, weight, reps, bodyweight: 170, config: men });
+    // 185 x 5 is 215.8 (1613), 185 x 6 is 222 (1657), 185 x 7 is 228.2 (1701): Gold II.
+    expect(at(1600, 185, 6)).toMatchObject({ weight: 185, reps: 7, step: { label: 'Gold II' } });
+    expect(at(1600, 185, 10)).toMatchObject({ reps: 7 });
+    expect(at(1600, 185, 3)).toBeNull(); // four reps past the plan is not a target for today
+    expect(at(1600, 135, 8)).toBeNull();
+    expect(at(2900, 400, 5)).toBeNull();
+  });
+  test('names the highest step the plan reaches, not an easier one on the way', () => {
+    // 185 x 3 is 203.5 (1525): Gold III. One rep would already be Silver I.
+    expect(targetFor({ standard: load, rating: 900, weight: 185, reps: 3, bodyweight: 170, config: men })).toMatchObject({ reps: 3, step: { label: 'Gold III' } });
+    expect(targetFor({ standard: load, rating: 900, weight: 185, reps: 5, bodyweight: 170, config: men })).toMatchObject({ reps: 3, step: { label: 'Gold III' } });
+  });
+  test('every target really reaches its step', () => {
+    for (let rating = 0; rating < 2834; rating += 97) for (const weight of [60, 115, 185, 240]) for (const reps of [5, 10, 15, 20]) {
+      const t = targetFor({ standard: load, rating, weight, reps, bodyweight: 185, config: men });
+      if (!t) continue;
+      const reached = (r: number) => stepOf(Math.floor(rate(adjust(rankMax(weight, r), 185, men), LEVELS) + 1e-6)).index;
+      expect(reached(t.reps)).toBe(t.step.index);
+      expect(t.step.index).toBeGreaterThan(stepOf(rating).index);
+      if (t.reps > 1) expect(reached(t.reps - 1)).toBeLessThan(t.step.index);
+      if (reached(reps) > stepOf(rating).index) expect(t.step.index).toBe(reached(reps));
+      expect(t.reps).toBeLessThanOrEqual(reps + 3);
     }
   });
-  test('a different lift with a similar name is unranked', () => {
-    const index = new ExerciseIndex(LIBRARY);
-    for (const name of ['Smith Machine Bench Press', 'Machine Chest Press', 'Close Grip Bench Press', 'Lat Pulldown', 'Dip', 'Goblet Squat']) expect(liftFor(index.find(name)!), name).toBeNull();
+  test('where Gold starts for you', () => {
+    expect(goldAt(load, 170, men)).toBeCloseTo(200, 6);
+    expect(rate(adjust(goldAt(load, 210, men)!, 210, men), LEVELS)).toBeCloseTo(1500, 6);
   });
 });
 
@@ -84,93 +242,5 @@ describe('bodyweight on a day', () => {
     expect(bodyweightOn(log, '2026-12-15')).toBe(172);
     expect(bodyweightOn(log, '2026-11-01')).toBe(170);
     expect(bodyweightOn([], '2026-12-15')).toBeNull();
-  });
-});
-
-const TODAY = '2026-12-21';
-const set = (liftId: string, date: string, weight: number, reps: number, sessionId = date): RankSet => ({ liftId, date, weight, reps, sessionId });
-const at170 = [{ date: '2026-01-01', weight: 170 }];
-const compute = (sets: RankSet[], bodyweights = at170, config: Parameters<typeof computeRanks>[0]['config'] = men, today = TODAY) => computeRanks({ sets, bodyweights, config, today });
-const ranked = (r: ReturnType<typeof compute>, id: string) => r.lifts.find((l) => l.lift.id === id);
-
-describe('current rating', () => {
-  test('uses the best estimated 1RM from sets of 10 reps or fewer', () => {
-    const r = ranked(compute([set('bench-press', '2026-12-10', 185, 8), set('bench-press', '2026-12-12', 185, 10), set('bench-press', '2026-12-12', 185, 11), set('bench-press', '2026-12-12', 160, 20)]), 'bench-press')!;
-    expect(r.best).toMatchObject({ weight: 185, reps: 10, bodyweight: 170 });
-    expect(r.rating).toBe(Math.floor(rate(185 * (1 + 10 / 30), BENCH)));
-  });
-  test('looks back 8 weeks and no further', () => {
-    expect(ranked(compute([set('bench-press', '2026-10-27', 185, 8)]), 'bench-press')!.rating).not.toBeNull(); // 55 days
-    expect(ranked(compute([set('bench-press', '2026-10-26', 185, 8)]), 'bench-press')!.rating).toBeNull(); // 56 days
-  });
-  test('can go down while the peak stays', () => {
-    const r = ranked(compute([set('bench-press', '2026-06-01', 225, 5), set('bench-press', '2026-12-10', 185, 5)]), 'bench-press')!;
-    expect(r.peak).toBe(Math.floor(rate(225 * (1 + 5 / 30), BENCH)));
-    expect(r.peakDate).toBe('2026-06-01');
-    expect(r.rating!).toBeLessThan(r.peak);
-  });
-  test('the peak is the highest point, wherever it falls', () => {
-    const r = ranked(compute([set('bench-press', '2026-03-01', 185, 5), set('bench-press', '2026-06-01', 225, 5), set('bench-press', '2026-12-10', 205, 5)]), 'bench-press')!;
-    expect(r.peakDate).toBe('2026-06-01');
-  });
-  test('uses the bodyweight from the day of the set, not today’s', () => {
-    const weights = [{ date: '2026-11-10', weight: 160 }, { date: '2026-12-20', weight: 200 }];
-    const r = ranked(compute([set('bench-press', '2026-11-10', 225 / (1 + 1 / 30), 1)], weights), 'bench-press')!;
-    expect(r.rating).toBe(1664);
-  });
-  test('pull-ups count bodyweight plus added load', () => {
-    const r = ranked(compute([set('pull-up', '2026-12-10', 25, 5), set('pull-up', '2026-12-10', 0, 8)]), 'pull-up')!;
-    expect(r.best!.e1rm).toBeCloseTo(195 * (1 + 5 / 30), 6);
-    expect(r.rating).toBe(Math.floor(rate(195 * (1 + 5 / 30), lift('pull-up').men!)));
-  });
-  test('asks for a bodyweight when none is logged, instead of guessing', () => {
-    const r = compute([set('bench-press', '2026-12-10', 185, 8)], []);
-    expect(r).toMatchObject({ needsBodyweight: true, lifts: [] });
-    expect(compute([set('bench-press', '2026-12-10', 185, 8)], [], { ...men, exponent: 0 }).lifts).toHaveLength(1);
-    expect(compute([], []).needsBodyweight).toBe(true);
-  });
-  test('women use their own standards, and lifts without them are unranked', () => {
-    const women = { sex: 'women' as const, exponent: 0.67, reference: 145 };
-    const r = compute([set('squat', '2026-12-10', 155, 5), set('front-squat', '2026-12-10', 135, 5)], [{ date: '2026-12-01', weight: 145 }], women);
-    expect(r.lifts.map((l) => l.lift.id)).toEqual(['squat']);
-    expect(r.lifts[0]!.rating).toBe(Math.floor(rate(155 * (1 + 5 / 30), [65, 107, 161, 227, 300])));
-  });
-});
-
-describe('overall rank', () => {
-  const D = '2026-12-10';
-  const one = (id: string, level: number) => set(id, D, lift(id).men![level]! / (1 + 1 / 30) + 1e-9, 1);
-  test('averages the best lift of each group and needs three groups', () => {
-    expect(compute([one('bench-press', 2), one('squat', 1)]).overall).toMatchObject({ rating: null, groups: 2 });
-    const r = compute([one('bench-press', 2), one('incline-bench-press', 0), one('squat', 1), one('deadlift', 3)]);
-    expect(r.overall).toMatchObject({ rating: 1500, groups: 3 }); // (1500 + 1000 + 2000) / 3
-  });
-  test('JM press is ranked on its own but belongs to no group', () => {
-    expect(compute([one('jm-press', 4), one('squat', 1), one('deadlift', 1)]).overall).toMatchObject({ rating: null, groups: 2 });
-  });
-  test('keeps its own all-time peak', () => {
-    const old = ['bench-press', 'squat', 'deadlift'].map((id) => ({ ...one(id, 3), date: '2026-05-01', sessionId: 'old' }));
-    const now = ['bench-press', 'squat', 'deadlift'].map((id) => one(id, 1));
-    expect(compute([...old, ...now]).overall).toMatchObject({ rating: 1000, peak: 2000, peakDate: '2026-05-01' });
-  });
-});
-
-describe('ranking up', () => {
-  const D = '2026-12-10';
-  const sets = (weight: number, sessionId: string, date = D) => set('bench-press', date, weight / (1 + 1 / 30) + 1e-9, 1, sessionId);
-  test('when a lift crosses a tier', () => {
-    expect(rankUps(compute([sets(205, 'a')]), compute([sets(205, 'a'), sets(213, 'b')]))).toEqual([{ name: 'Bench press', from: 'Silver', to: 'Gold', rating: 1507 }]);
-  });
-  test('not when it improves inside a tier, or is rated for the first time', () => {
-    expect(rankUps(compute([sets(160, 'a')]), compute([sets(160, 'a'), sets(170, 'b')]))).toEqual([]);
-    expect(rankUps(compute([]), compute([sets(213, 'b')]))).toEqual([]);
-  });
-  test('not when a lift drops a tier', () => {
-    expect(rankUps(compute([sets(213, 'a')]), compute([sets(205, 'b')]))).toEqual([]);
-  });
-  test('the overall rank comes first', () => {
-    const base = ['squat', 'deadlift'].map((id) => set(id, D, lift(id).men![2]! / (1 + 1 / 30) + 1e-9, 1));
-    const ups = rankUps(compute([...base, sets(205, 'a')]), compute([...base, sets(205, 'a'), sets(213, 'b')]));
-    expect(ups.map((u) => u.name)).toEqual(['Overall', 'Bench press']);
   });
 });

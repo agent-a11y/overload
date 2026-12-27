@@ -124,6 +124,7 @@ export async function startSession({ dayId, week, lowEnergy, now = Date.now() }:
     const session: Session = {
       id: newId(), date: localDate(new Date(now)), programId: program.id, programName: program.name, dayId, dayLabel: day.label, week,
       startedAt: now, endedAt: null, status: 'active', lowEnergy, deload: program.deloadWeeks.includes(week), timer: null,
+      run: program.runStartedAt,
     };
     await db.sessions.add(session);
     const plans = await plansForDay(dayId, lowEnergy, settings);

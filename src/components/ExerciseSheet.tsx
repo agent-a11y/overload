@@ -12,10 +12,12 @@ import { Sheet } from './ui';
 
 export function useExerciseHistory(exerciseId: string) {
   const settings = useSettings();
-  return useLiveQuery(async () => {
+  const history = useLiveQuery(async () => {
     const exercise = await db.exercises.get(exerciseId);
-    return exercise && { exercise, settings, performances: await loadPerformances(exerciseId, settings) };
+    return exercise && { exercise, performances: await loadPerformances(exerciseId, settings) };
   }, [exerciseId, settings.units]);
+  // Added here, not in the query: that only runs again for new units, so it would hold on to old settings.
+  return history && { ...history, settings };
 }
 
 const load = (weight: number, exercise: Exercise) => (exercise.equipment === 'bodyweight' ? (weight ? `+${weight}` : 'BW') : String(weight));

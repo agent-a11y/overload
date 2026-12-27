@@ -2,13 +2,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { ExerciseForm, titleCase } from '../components/ExerciseForm';
 import { LastSessions, StrengthChart, useExerciseHistory } from '../components/ExerciseSheet';
-import { RankPlate } from '../components/RankPlate';
+import { RankPlate, StepBar } from '../components/RankPlate';
 import { TopBar } from '../components/ui';
 import { recordSets } from '../db/stats';
-import { liftFor, tierOf } from '../engine/ranks';
+import { rankConfig } from '../db/ranks';
+import { bodyweightOn, stepOf } from '../engine/ranks';
+import { standardFor } from '../engine/standards';
 import { db } from '../db/db';
 import { currentBests } from '../engine/records';
-import { formatDate } from '../lib/dates';
+import { formatDate, localDate } from '../lib/dates';
+import { describeMore } from '../lib/rankText';
 import { formatLoadUnit, plural } from '../lib/format';
 import { formatWeight } from '../lib/units';
 import { href } from '../router';
@@ -16,12 +19,15 @@ import { href } from '../router';
 export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
   const data = useExerciseHistory(exerciseId);
   const bests = useLiveQuery(async () => currentBests(await recordSets([exerciseId])), [exerciseId]);
-  const rank = useLiveQuery(async () => { const e = await db.exercises.get(exerciseId); const lift = e && liftFor(e); return lift ? db.ranks.get(lift.id) : undefined; }, [exerciseId]);
+  const rank = useLiveQuery(async () => ({ stored: await db.ranks.get(exerciseId), bodyweight: bodyweightOn(await db.bodyweight.toArray(), localDate()) }), [exerciseId]);
   const [editing, setEditing] = useState(false);
   const [limit, setLimit] = useState(10);
   if (!data || !bests) return null;
   const { exercise, performances, settings } = data;
   const { units } = settings;
+  const config = rankConfig(settings);
+  const standard = config && standardFor(exercise, config.sex);
+  const { rating, best } = rank?.stored ?? {};
 
   return (
     <main className="screen">
@@ -31,8 +37,11 @@ export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
         <p className="dim">{[titleCase(exercise.primary), ...exercise.secondary].join(', ')} · {exercise.equipment}</p>
         {exercise.notes && <p>{exercise.notes}</p>}
       </div>
-      {rank?.rating != null && (
-        <a className="card item" href={href('progress', 'ranks')}><RankPlate tier={tierOf(rank.rating)} size={44} /><span className="grow"><h3>{tierOf(rank.rating)}</h3><span className="dim small">Strength rank</span></span><span className="num plan-load">{rank.rating}</span></a>
+      {rating != null && best && config && standard && (
+        <a className="card item" href={href('progress', 'ranks')}><RankPlate rating={rating} size={48} />
+          <span className="grow"><span className="row"><h3 className="grow">{stepOf(rating).label}</h3><span className="num rank-rating">{rating}</span></span>
+            <span className="dim small block">{describeMore(rating, best, standard, { equipment: exercise.equipment, units, bodyweight: rank!.bodyweight, config }) ?? 'The very top'}{standard.like && `. Ranked like ${standard.like}`}</span>
+            <StepBar rating={rating} label="Progress to the next rank" /></span></a>
       )}
       <StrengthChart performances={performances} units={units} />
       {bests.heaviest && (
