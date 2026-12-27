@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { dock, importProgram } from './helpers';
 
 const rows = (page: Page) => page.locator('.edit-rows h3');
-const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
+const save = (page: Page) => page.getByRole('button', { name: /^Save/ });
 async function add(page: Page, name: string) {
   await page.getByRole('button', { name: 'Add an exercise' }).click();
   await page.getByLabel('Search exercises').fill(name);
@@ -23,12 +23,13 @@ test('build a program from nothing and train it', async ({ page }) => {
   await expect(page.getByText('Day 1 has no exercises yet.')).toBeVisible();
 
   await page.getByRole('link', { name: /^Day 1/ }).click();
-  await expect(save(page)).toBeDisabled();
+  await expect(save(page)).toHaveCount(0);
   await page.getByLabel('Day name').fill('Day 1 - Push');
   await add(page, 'Barbell Bench Press');
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Sets', { exact: true }).fill('4');
   await sheet.getByLabel('Highest reps').fill('6');
+  await sheet.getByLabel('Highest reps').press('Enter');
   await expect(sheet.getByLabel('Lowest reps')).toHaveValue('6');
   await sheet.getByLabel('Lowest reps').fill('4');
   await sheet.getByLabel('Rest in seconds').fill('180');
@@ -68,6 +69,7 @@ test('change a day from here on, swap for good, and leave the past alone', async
   await expect(rows(page).nth(1)).toHaveText('T-Bar Row');
   // The page behind the sheets has to scroll again.
   await expect(page.locator('body')).not.toHaveCSS('overflow-y', 'hidden');
+  await expect(save(page)).toHaveText('Save for week 1 and later');
   await save(page).click();
   await expect(page.locator('.plan')).toContainText('T-Bar Row');
   await expect(page.locator('.plan')).not.toContainText('Barbell Row');
@@ -86,6 +88,7 @@ test('change a day from here on, swap for good, and leave the past alone', async
   await page.getByRole('button', { name: 'Only week 8' }).click();
   await page.getByRole('button', { name: /^T-Bar Row/ }).click();
   await page.getByRole('button', { name: 'Remove from this day' }).click();
+  await expect(save(page)).toHaveText('Save for week 8 only');
   await save(page).click();
   await page.getByRole('button', { name: 'Next week' }).click();
   await page.getByRole('link', { name: /^Day 1/ }).click();
@@ -102,13 +105,13 @@ test('unsaved changes survive closing the app, and going back asks first', async
   expect(await rows(page).allInnerTexts()).toEqual(order);
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(save(page)).toBeEnabled();
+  await expect(save(page)).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await page.goto('./#/');
   await page.getByRole('link', { name: 'Edit this workout' }).click();
   await expect(rows(page).first()).toHaveText('Barbell Bench Press');
-  await expect(save(page)).toBeDisabled();
+  await expect(save(page)).toHaveCount(0);
 });
 
 test('days can be added, moved and removed, and a program copied and shortened', async ({ page }) => {

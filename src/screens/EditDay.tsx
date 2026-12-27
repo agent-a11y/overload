@@ -85,7 +85,7 @@ function Editor({ day: { program, day, rows: savedRows, later } }: { day: Day })
           <p className="dim small">{scope === 'onward' ? `Changes this day in ${plural(later + 1, 'week')}. Deload weeks keep their lighter sets.` : 'Every other week stays as it is.'} Finished workouts never change.</p>
         </div>
       )}
-      <div className="dock-bar"><button className="btn primary big wide" disabled={!changed || busy} onClick={save}>Save</button></div>
+      {changed && <div className="dock-bar"><button className="btn primary big wide" disabled={busy} onClick={save}>{!program.repeating && later > 0 ? `Save for week ${day.week} ${scope === 'onward' ? 'and later' : 'only'}` : 'Save'}</button></div>}
 
       {row && <RowSheet row={row} exercise={exercises.get(row.exerciseId)} name={name(row)} defaultRest={settings.defaultRest} next={draft.rows[draft.rows.indexOf(row) + 1]} nextName={(r) => name(r)}
         onChange={(patch) => setRows(draft.rows.map((r) => (r.id === row.id ? { ...r, ...patch } : r)))}
