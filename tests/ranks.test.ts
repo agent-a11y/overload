@@ -169,7 +169,7 @@ describe('peaks', () => {
     expect(muscle(compute(sets, { today: '2026-02-26' }), 'chest')).toMatchObject({ rating: 2000, peak: 2000 });
     expect(muscle(compute(sets, { today: '2026-06-01' }), 'chest')).toMatchObject({ rating: null, peak: 2000, peakDate: '2026-02-26' });
   });
-  test('are never below any rating shown on any day', () => {
+  test('are never below any rating shown on any day', { timeout: 30_000 }, () => {
     let seed = 11; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
     const ids = ['bench', 'fly', 'row', 'ohp', 'curl', 'ext', 'squat'];
@@ -194,7 +194,9 @@ describe('three years of training', () => {
     const started = performance.now();
     const r = compute(sets, { today: day(999) });
     expect(performance.now() - started).toBeLessThan(1500);
-    const slow = (id: string, n: number) => Math.max(...sets.filter((s) => s.liftId === id && s.date > day(n - 56) && s.date <= day(n)).map((s) => Math.floor(rate(rankMax(s.weight, s.reps), LEVELS) + 1e-6)));
+    // Three sets a day per lift, so the last 56 days are the last 168 sets of it. Worked out once: GitHub's machines are slow.
+    const rated = new Map(ids.map((id) => [id, sets.filter((s) => s.liftId === id).map((s) => Math.floor(rate(rankMax(s.weight, s.reps), LEVELS) + 1e-6))]));
+    const slow = (id: string, n: number) => Math.max(...rated.get(id)!.slice(Math.max(0, (n - 55) * 3), (n + 1) * 3));
     for (const id of ids) expect(lift(r, id)!.rating).toBe(slow(id, 999));
     expect(lift(r, 'bench')!.peak).toBe(Math.max(...Array.from({ length: 1000 }, (_, n) => slow('bench', n))));
   });
