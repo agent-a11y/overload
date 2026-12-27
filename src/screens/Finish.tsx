@@ -7,6 +7,7 @@ import { recordFeed } from '../engine/records';
 import { afterFinish, followingWeek, splitDayLabel } from '../engine/program';
 import { groupName, type MuscleGroup, type RankUp } from '../engine/ranks';
 import { plural } from '../lib/format';
+import { headline } from '../lib/rankText';
 import { formatDuration } from '../lib/units';
 import { replace } from '../router';
 import { RecordRow } from './Records';
@@ -21,7 +22,7 @@ function RankUps({ ups }: { ups: RankUp[] }) {
   return (
     <section className="rank-up" aria-label="Rank up">
       <RankPlate rating={first.rating} size={200} />
-      <div className="stack tight center"><h2>{first.kind === 'overall' ? `You are ${first.to.label} overall` : `${name(first)} is ${first.from ? 'now ' : ''}${first.to.label}`}</h2>
+      <div className="stack tight center"><h2>{headline(first, name(first))}</h2>
         <p className="dim">{first.from ? `Up from ${first.from.label}` : 'Ranked for the first time'}</p></div>
       {rest.length > 0 && (
         <ul className="list">

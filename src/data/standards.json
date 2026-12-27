@@ -189,18 +189,18 @@
     "lats": {"barbell": "Barbell Row", "dumbbell": "Dumbbell Row", "machine": "Machine Lat Pulldown", "cable": "Lat Pulldown", "bodyweight": "Pull-Up"},
     "upper back": {"barbell": "Barbell Row", "dumbbell": "Chest-Supported Dumbbell Row", "machine": "Machine Row", "cable": "Seated Cable Row", "bodyweight": "Inverted Row"},
     "traps": {"barbell": "Barbell Shrug", "dumbbell": "Dumbbell Shrug", "machine": "Machine Shrug", "cable": "Cable Shrug"},
-    "lower back": {"barbell": "Barbell Deadlift", "dumbbell": "Dumbbell Romanian Deadlift", "cable": "Cable Pull-Through", "bodyweight": "Back Extension"},
-    "front delts": {"barbell": "Barbell Overhead Press", "dumbbell": "Dumbbell Shoulder Press", "machine": "Machine Shoulder Press", "cable": "Cable Front Raise"},
+    "lower back": {"barbell": "Barbell Deadlift", "dumbbell": "Dumbbell Romanian Deadlift", "machine": "Good Morning", "cable": "Cable Pull-Through", "bodyweight": "Back Extension"},
+    "front delts": {"barbell": "Barbell Overhead Press", "dumbbell": "Dumbbell Shoulder Press", "machine": "Machine Shoulder Press", "cable": "Cable Front Raise", "bodyweight": "Diamond Push-Up"},
     "side delts": {"barbell": "Barbell Upright Row", "dumbbell": "Dumbbell Lateral Raise", "machine": "Machine Lateral Raise", "cable": "Cable Lateral Raise"},
     "rear delts": {"barbell": "Barbell Row", "dumbbell": "Dumbbell Rear Delt Fly", "machine": "Reverse Pec Deck", "cable": "Cable Rear Delt Fly", "bodyweight": "Inverted Row"},
     "biceps": {"barbell": "Barbell Curl", "dumbbell": "Dumbbell Curl", "machine": "Machine Bicep Curl", "cable": "Cable Curl", "bodyweight": "Chin-Up"},
     "triceps": {"barbell": "Skull Crusher", "dumbbell": "Dumbbell Skull Crusher", "machine": "Machine Tricep Extension", "cable": "Tricep Pushdown", "bodyweight": "Bench Dip"},
-    "forearms": {"barbell": "Barbell Wrist Curl", "dumbbell": "Zottman Curl"},
-    "abs": {"machine": "Machine Crunch", "cable": "Cable Crunch", "bodyweight": "Hanging Leg Raise"},
-    "quads": {"barbell": "Barbell Back Squat", "dumbbell": "Dumbbell Split Squat", "machine": "Leg Press", "bodyweight": "Bodyweight Squat"},
-    "hamstrings": {"barbell": "Barbell Romanian Deadlift", "dumbbell": "Dumbbell Romanian Deadlift", "machine": "Seated Leg Curl", "bodyweight": "Glute-Ham Raise"},
-    "glutes": {"barbell": "Barbell Hip Thrust", "dumbbell": "Reverse Lunge", "machine": "Machine Hip Thrust", "cable": "Cable Pull-Through"},
-    "adductors": {"barbell": "Barbell Back Squat", "dumbbell": "Goblet Squat", "machine": "Hip Adduction"},
-    "calves": {"dumbbell": "Dumbbell Calf Raise", "machine": "Standing Calf Raise", "bodyweight": "Single-Leg Calf Raise"}
+    "forearms": {"barbell": "Barbell Wrist Curl", "dumbbell": "Zottman Curl", "machine": "Barbell Wrist Curl", "cable": "Barbell Wrist Curl"},
+    "abs": {"barbell": "Cable Woodchop", "dumbbell": "Cable Woodchop", "machine": "Machine Crunch", "cable": "Cable Crunch", "bodyweight": "Hanging Leg Raise"},
+    "quads": {"barbell": "Barbell Back Squat", "dumbbell": "Dumbbell Split Squat", "machine": "Leg Press", "cable": "Goblet Squat", "bodyweight": "Bodyweight Squat"},
+    "hamstrings": {"barbell": "Barbell Romanian Deadlift", "dumbbell": "Dumbbell Romanian Deadlift", "machine": "Seated Leg Curl", "cable": "Standing Leg Curl", "bodyweight": "Glute-Ham Raise"},
+    "glutes": {"barbell": "Barbell Hip Thrust", "dumbbell": "Reverse Lunge", "machine": "Machine Hip Thrust", "cable": "Cable Pull-Through", "bodyweight": "Bodyweight Squat"},
+    "adductors": {"barbell": "Barbell Back Squat", "dumbbell": "Goblet Squat", "machine": "Hip Adduction", "cable": "Cable Hip Abduction"},
+    "calves": {"barbell": "Smith Machine Calf Raise", "dumbbell": "Dumbbell Calf Raise", "machine": "Standing Calf Raise", "cable": "Standing Calf Raise", "bodyweight": "Single-Leg Calf Raise"}
   }
 }

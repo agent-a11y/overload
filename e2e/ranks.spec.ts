@@ -41,14 +41,14 @@ test('set up ranks, place a muscle, chase a target, climb a step and share the c
   await first(page, 'Barbell Bench Press', '145');
   await expect(page.getByRole('article', { name: 'Barbell Bench Press' }).locator('.rank-line')).toContainText('Silver II reached. 145 × 9 gets you Silver I');
   await finish(page);
-  await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Chest is Silver II');
+  await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Your chest is Silver II');
   await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Ranked for the first time');
 
   // The body map opens the muscle, and the muscle shows its lifts.
   await page.goto('./#/progress/ranks');
   await expect(page.getByRole('img', { name: 'Body map: Chest Silver II' })).toBeVisible();
   await page.locator('.body-figure path[data-group="chest"]').first().click();
-  const lift = page.getByRole('link', { name: 'Barbell Bench Press' });
+  const lift = page.getByRole('link', { name: /Barbell Bench Press/ });
   await expect(lift).toContainText('5 lb more for Silver I');
   await expect(lift).toContainText('145 lb × 8 on Dec 21');
   await lift.click();
@@ -67,7 +67,7 @@ test('set up ranks, place a muscle, chase a target, climb a step and share the c
   await first(page, 'Barbell Bench Press', '165');
   await expect(line).toContainText('Gold III reached.');
   await finish(page);
-  await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Chest is now Gold III');
+  await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Your chest is now Gold III');
   await expect(page.getByRole('region', { name: 'Rank up' })).toContainText('Barbell Bench Press');
 
   await page.goto('./#/progress/ranks');

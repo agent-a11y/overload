@@ -110,7 +110,7 @@ export function ExerciseForm({ exercise, name: startName = '', onClose, onSaved 
             <p className="dim small">Same weight and reps every time. For jumps and carries.</p></div>
           <Toggle label="Keep it steady" checked={steady} onChange={setSteady} />
         </div>
-        <GoldMark exercise={{ key: nameKey(name), aliases: exercise?.aliases, primary, equipment, steady }} scale={rankScale} onChange={setRankScale} />
+        <GoldMark exercise={{ id: exercise?.id, key: nameKey(name), aliases: exercise?.aliases, primary, equipment, steady }} scale={rankScale} onChange={setRankScale} />
         <label className="field"><span>Machine notes</span>
           <textarea className="input" rows={2} placeholder="Seat 4, pin 7" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         {error && <p className="red" role="alert">{error}</p>}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { db } from '../src/db/db';
 import { saveBodyweight } from '../src/db/bodyweight';
-import { restartProgram } from '../src/db/programs';
+import { deleteProgram, restartProgram } from '../src/db/programs';
 import { keepRanksFresh, loadRanks, loadSeasons, refreshRanks, sessionRankUps } from '../src/db/ranks';
 import { ensureSeeded, getSettings, updateSettings } from '../src/db/setup';
 import type { SetLog } from '../src/db/types';
@@ -115,10 +115,34 @@ test('ranks refresh by themselves once a workout is finished, not on every set',
     const open = await log(today, BENCH, 185, 8, { status: 'active' });
     await log(today, 'lib-barbell-curl', 80, 8);
     await new Promise((r) => setTimeout(r, 60));
-    expect(await db.ranks.count()).toBe(0);
+    expect(await stored(BENCH)).toBeUndefined();
     await db.sessions.update(open, { status: 'done' });
     await vi.waitFor(async () => expect((await stored(BENCH))?.rating).toBeGreaterThan(0));
     expect((await stored('lib-barbell-curl'))?.rating).toBeGreaterThan(0);
+  } finally { stop(); vi.unstubAllGlobals(); }
+});
+
+test('with a workout open, a changed setting or Gold mark still counts at once, and a logged set still waits', async () => {
+  vi.stubGlobal('document', { addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' });
+  const today = new Date().toISOString().slice(0, 10);
+  await saveBodyweight(today, 170);
+  await log(today, BENCH, 185, 8);
+  const open = await log(today, 'lib-barbell-curl', 80, 8, { status: 'active' });
+  const stop = keepRanksFresh();
+  try {
+    await updateSettings({ sex: 'men' });
+    await vi.waitFor(async () => expect((await stored(BENCH))?.rating).toBeGreaterThan(0));
+    const before = (await stored(BENCH))!.rating!;
+    await db.exercises.update(BENCH, { rankScale: 1.6 });
+    await vi.waitFor(async () => expect((await stored(BENCH))!.rating).toBeLessThan(before));
+    expect(await stored('lib-barbell-curl')).toBeUndefined();
+    // Nothing is worked out again for a set or its rest timer: a mark left in the table survives.
+    await new Promise((r) => setTimeout(r, 60));
+    await db.ranks.update(BENCH, { peak: -5 });
+    await db.sets.add({ id: 'more', sessionId: open, entryId: 'x', exerciseId: 'lib-barbell-curl', type: 'working', weight: 85, reps: 8, at: 9, order: 1, setNumber: 2, parentId: null, targetReps: null, rir: null });
+    await db.sessions.update(open, { timer: { startedAt: 1, endsAt: 2, setId: 'more' } });
+    await new Promise((r) => setTimeout(r, 120));
+    expect((await stored(BENCH))!.peak).toBe(-5);
   } finally { stop(); vi.unstubAllGlobals(); }
 });
 
@@ -137,13 +161,38 @@ describe('seasons', () => {
     expect(chest(past!.start)).toBeNull();
     expect(chest(past!.end)).toBe(chest(now!.start));
   });
-  test('running a program again starts a new season, and old workouts without a run still belong somewhere', async () => {
+  test('running a program again starts a new season', async () => {
     await program('A', { active: 1, runStartedAt: 100_000 });
-    for (const date of ['2026-06-01', '2026-06-03', '2026-06-05']) await log(date, BENCH, 155, 8, { program: 'A' });
-    n = 100_000;
-    await log('2026-08-01', BENCH, 165, 8, { program: 'A' });
-    n = 0;
+    for (const date of ['2026-06-01', '2026-06-03', '2026-06-05']) await log(date, BENCH, 155, 8, { program: 'A', run: 0 });
+    await log('2026-08-01', BENCH, 165, 8, { program: 'A', run: 100_000 });
     expect((await loadSeasons(TODAY)).map((s) => [s.number, s.workouts, s.current])).toEqual([[2, 1, true], [1, 3, false]]);
+  });
+  test('workouts from before the update stay in one season with the later ones, even after a restart or a delete', async () => {
+    await program('A', { active: 1, runStartedAt: 1 });
+    for (const date of ['2026-06-01', '2026-06-03', '2026-06-05', '2026-06-08']) await log(date, BENCH, 155, 8, { program: 'A' });
+    const { library: _, ...old } = await getSettings();
+    await db.settings.put(old as never);
+    await ensureSeeded();
+    for (const date of ['2026-06-10', '2026-06-12', '2026-06-15']) await log(date, BENCH, 165, 8, { program: 'A', run: 1 });
+    const seasons = async () => (await loadSeasons(TODAY)).map((s) => [s.from, s.to, s.workouts]);
+    expect(await seasons()).toEqual([['2026-06-01', '2026-06-15', 7]]);
+    await db.programDays.add({ id: 'd', programId: 'A', week: 1, label: 'Day 1', order: 0 });
+    await restartProgram('A');
+    expect(await seasons()).toEqual([['2026-06-01', '2026-06-15', 7]]);
+    await deleteProgram('A');
+    expect(await seasons()).toEqual([['2026-06-01', '2026-06-15', 7]]);
+  });
+  test('the update tells the current run from earlier ones, once', async () => {
+    await program('A', { active: 1, runStartedAt: 50 });
+    await db.sessions.bulkAdd([[10, 'a'], [60, 'b']].map(([startedAt, id]) => ({ id, date: '2026-06-01', status: 'done', startedAt, programId: 'A', programName: 'A' })) as never);
+    const { library: _, ...old } = await getSettings();
+    await db.settings.put(old as never);
+    await ensureSeeded();
+    const runs = async () => [(await db.sessions.get('a'))!.run, (await db.sessions.get('b'))!.run];
+    expect(await runs()).toEqual([0, 50]);
+    await db.programs.update('A', { runStartedAt: 70 });
+    await ensureSeeded();
+    expect(await runs()).toEqual([0, 50]);
   });
   test('a program tried for a workout or two is not a season, and neither are loose workouts', async () => {
     await program('B', { active: 1, runStartedAt: 9 });

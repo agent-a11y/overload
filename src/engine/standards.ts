@@ -1,4 +1,5 @@
 import data from '../data/standards.json';
+import { LIBRARY } from '../db/library';
 import type { Equipment, Exercise, Muscle, Sex } from '../db/types';
 import { nameKey } from '../import/names';
 
@@ -42,6 +43,9 @@ const NAMES = [
 ];
 const byKey = new Map(NAMES.map((name) => [nameKey(name), name]));
 
+/** A built-in exercise keeps its id when you rename it. */
+const builtIn = new Map(LIBRARY.map((e) => [e.id, e.key]));
+
 /** Every exercise name the file knows, for checking it against the library. */
 export const RANKED_NAMES: readonly string[] = NAMES;
 
@@ -49,8 +53,8 @@ export const RANKED_NAMES: readonly string[] = NAMES;
  * The standard for an exercise, or null when it is not ranked. One the file does not name uses the
  * closest exercise with the same main muscle and equipment. Jumps and carries never borrow.
  */
-export function standardFor(exercise: Pick<Exercise, 'key' | 'aliases' | 'primary' | 'equipment' | 'steady' | 'rankScale'>, sex: Sex): Standard | null {
-  const name = [exercise.key, ...(exercise.aliases ?? [])].map((k) => byKey.get(k)).find((n) => n != null);
+export function standardFor(exercise: Pick<Exercise, 'key' | 'aliases' | 'primary' | 'equipment' | 'steady' | 'rankScale'> & { id?: string }, sex: Sex): Standard | null {
+  const name = [exercise.key, builtIn.get(exercise.id ?? '') ?? '', ...(exercise.aliases ?? [])].map((k) => byKey.get(k)).find((n) => n != null);
   const like = name == null && !exercise.steady ? closest[exercise.primary]?.[exercise.equipment] : undefined;
   const found = name != null ? lookUp(name, sex) : like != null ? lookUp(like, sex) : null;
   if (!found) return null;

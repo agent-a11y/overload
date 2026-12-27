@@ -99,7 +99,7 @@ export interface Session {
   lowEnergy: boolean;
   deload: boolean;
   timer: RestTimer | null;
-  /** When that run of the program started. Tells one season from the next. */
+  /** When that run of the program started. Tells one season from the next. 0 for runs from before it was noted. */
   run?: number;
 }
 
@@ -202,7 +202,7 @@ export interface Settings {
   increments: Record<Equipment, number>;
   volume: Partial<Record<Muscle, VolumeBand>>;
   lastBackupAt: number | null;
-  /** Which corrections to the built-in exercises this data has had. See db/repair.ts. */
+  /** Which one-time corrections this data has had. See db/repair.ts. */
   library: number;
   createdAt: number;
   /** Which strength standards to rate against. Null until chosen. */

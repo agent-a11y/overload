@@ -1,13 +1,13 @@
 import { db } from './db';
 import { defaultSettings, LIBRARY_VERSION, UNIT_DEFAULTS } from './defaults';
 import { LIBRARY } from './library';
-import { repairExercises } from './repair';
+import { noteRuns, repairExercises } from './repair';
 import { convertBar } from '../lib/units';
 import type { Exercise, Settings, Units } from './types';
 
 /** Runs on every start. Adds the settings row and any library exercise that is missing, and corrects old data once. */
 export async function ensureSeeded(): Promise<void> {
-  await db.transaction('rw', db.exercises, db.settings, db.sets, async () => {
+  await db.transaction('rw', [db.exercises, db.settings, db.sets, db.sessions, db.programs], async () => {
     const saved = await db.settings.get('app');
     // Also fills in settings that did not exist when an older version or backup saved them.
     const settings: Settings = { ...defaultSettings(Date.now()), ...saved };
@@ -16,7 +16,9 @@ export async function ensureSeeded(): Promise<void> {
     const keys = new Set(existing.map((e) => e.key));
     const missing = LIBRARY.filter((e) => !ids.has(e.id) && !keys.has(e.key));
     if (missing.length) await db.exercises.bulkAdd(missing.map((e) => (e.barWeight == null ? e : { ...e, barWeight: convertBar(e.barWeight, 'lb', settings.units) })));
-    if (saved && (saved.library ?? 1) < LIBRARY_VERSION) await repairExercises(settings.units);
+    const had = saved ? saved.library ?? 1 : LIBRARY_VERSION;
+    if (had < 2) await repairExercises(settings.units);
+    if (had < 3) await noteRuns();
     await db.settings.put({ ...settings, library: LIBRARY_VERSION });
   });
 }

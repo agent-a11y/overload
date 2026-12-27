@@ -170,7 +170,8 @@ const mean = (list: number[]) => whole(list.reduce((a, b) => a + b, 0) / list.le
 
 /**
  * Ranks as of a day. Peaks come from replaying the log, so deleting a mistyped set also removes its
- * false peak. Walks the training days once and keeps the best of the last 8 weeks for each lift.
+ * false peak. Walks the days on which something can change, which are training days and the days a set
+ * turns 8 weeks old, and keeps the best of the last 8 weeks for each lift.
  */
 export function computeRanks({ sets, lifts, bodyweights, config, today }: { sets: RankSet[]; lifts: RankLift[]; bodyweights: Weighed[]; config: RankConfig; today: string }): Ranks {
   const byId = new Map(lifts.map((l) => [l.id, l]));
@@ -207,7 +208,9 @@ export function computeRanks({ sets, lifts, bodyweights, config, today }: { sets
   const muscles = new Map<MuscleGroup, { rating: number | null; peak: number; peakDate: string; lifts: string[] }>();
   const overall: Overall = { rating: null, muscles: 0, peak: null, peakDate: '' };
 
-  for (const date of [...new Set([...tracks.flatMap((t) => t.days.map((d) => d.date)), today])].sort()) {
+  const training = [...new Set(tracks.flatMap((t) => t.days.map((d) => d.date)))];
+  // An average can rise when its weaker part drops out, so those days count for peaks too.
+  for (const date of [...new Set([...training, ...training.map((d) => addDays(d, WINDOW_DAYS)), today])].filter((d) => d <= today).sort()) {
     const from = addDays(date, -WINDOW_DAYS);
     const now = new Map<MuscleGroup, { id: string; rating: number }[]>();
     for (const t of tracks) {

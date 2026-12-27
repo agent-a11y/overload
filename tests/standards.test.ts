@@ -3,7 +3,7 @@ import data from '../src/data/standards.json';
 import { LIBRARY } from '../src/db/library';
 import { EQUIPMENT, MUSCLES } from '../src/db/types';
 import { RANKED_NAMES, standardFor } from '../src/engine/standards';
-import { ExerciseIndex, nameKey } from '../src/import/names';
+import { ExerciseIndex, guessDetails, nameKey } from '../src/import/names';
 
 const index = new ExerciseIndex(LIBRARY);
 const lib = (name: string) => index.find(name)!;
@@ -60,7 +60,16 @@ describe('finding a standard', () => {
   });
   test('jumps and carries of your own are not ranked, and neither is a combination with nothing close', () => {
     expect(standardFor(own('Broad Jump', { primary: 'quads', equipment: 'bodyweight', steady: true }), 'men')).toBeNull();
-    expect(standardFor(own('Cable Calf Thing', { primary: 'calves', equipment: 'cable' }), 'men')).toBeNull();
+    expect(standardFor(own('Dead Hang', { primary: 'forearms', equipment: 'bodyweight' }), 'men')).toBeNull();
+  });
+  test('ordinary exercises of your own all find something close', () => {
+    for (const name of ['Barbell Calf Raise', 'Cable Calf Raise', 'Cable Wrist Curl', 'Machine Wrist Curl', 'Dumbbell Crunch', 'Dumbbell Side Bend', 'Cable Leg Curl', 'Machine Back Extension', 'Glute Bridge', 'Pike Push Up']) {
+      expect(standardFor(own(name, guessDetails(name)), 'men')?.like, name).toBeTruthy();
+    }
+  });
+  test('a built-in exercise keeps its numbers when you rename it', () => {
+    const renamed = { ...lib('Leg Extension'), name: 'Leg Extension (blue one)', key: nameKey('Leg Extension (blue one)') };
+    expect(standardFor(renamed, 'men')).toEqual(standardFor(lib('Leg Extension'), 'men'));
   });
   test('your own Gold mark moves every level with it', () => {
     const plain = standardFor(lib('Pec Deck'), 'men')!.levels;

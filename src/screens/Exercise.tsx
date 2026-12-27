@@ -40,9 +40,10 @@ export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
       {rating != null && best && config && standard && (
         <a className="card item" href={href('progress', 'ranks')}><RankPlate rating={rating} size={48} />
           <span className="grow"><span className="row"><h3 className="grow">{stepOf(rating).label}</h3><span className="num rank-rating">{rating}</span></span>
-            <span className="dim small block">{describeMore(rating, best, standard, { equipment: exercise.equipment, units, bodyweight: rank!.bodyweight, config }) ?? 'The very top'}{standard.like && `. Ranked like ${standard.like}`}</span>
+            <span className="dim small block">{describeMore(rating, best, standard, { units, bodyweight: rank!.bodyweight, config }) ?? 'The very top'}{standard.like && `. Ranked like ${standard.like}`}</span>
             <StepBar rating={rating} label="Progress to the next rank" /></span></a>
       )}
+      {config && !standard && <p className="dim small">Not ranked. {exercise.steady || exercise.name === 'Box Jump' ? 'Jumps and other steady exercises have no rank.' : 'There is nothing close enough to compare it with.'}</p>}
       <StrengthChart performances={performances} units={units} />
       {bests.heaviest && (
         <section className="section">

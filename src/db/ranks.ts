@@ -48,19 +48,41 @@ async function store(ranks: Ranks | null): Promise<void> {
 
 export const refreshRanks = async (today?: string): Promise<void> => store(await loadRanks(today));
 
+/** What ranks depend on besides sets, as text to compare. */
+async function inputs(): Promise<string> {
+  const config = rankConfig(await getSettings());
+  return JSON.stringify([
+    config, (await db.exercises.toArray()).map((e) => [e.id, e.key, e.aliases, e.primary, e.equipment, e.steady, e.rankScale]),
+    await db.bodyweight.toArray(), await db.sessions.where('status').equals('done').primaryKeys(),
+  ]);
+}
+
 /**
- * Keeps the stored ranks in step with the log, bodyweight and settings, and with the passing of days.
- * Waits while a workout is open: its sets do not count yet, and reading years of sets after each one
- * would make logging feel slow.
+ * Keeps the stored ranks in step with the log, bodyweight, exercises and settings, and with the passing
+ * of days. While a workout is open it does not watch sets: those do not count yet, and reading years of
+ * them after each one would make logging feel slow.
  */
 export function keepRanksFresh(): () => void {
   let subscription: Subscription;
   let day = '';
+  let last = '';
   const start = () => {
     subscription?.unsubscribe();
     day = localDate();
-    subscription = liveQuery(async () => ((await db.sessions.where('status').equals('active').count()) ? 'busy' : loadRanks()))
-      .subscribe({ next: (r) => { if (r !== 'busy') void store(r); }, error: (e) => console.error('Ranks could not be updated', e) });
+    last = '';
+    subscription = liveQuery(async () => {
+      const now = await inputs();
+      const open = await db.sessions.where('status').equals('active').count();
+      return { now, ranks: open ? undefined : await loadRanks() };
+    }).subscribe({
+      next: ({ now, ranks }) => {
+        // Opening a workout changes nothing by itself.
+        if (ranks !== undefined) void store(ranks);
+        else if (now !== last) void refreshRanks();
+        last = now;
+      },
+      error: (e) => console.error('Ranks could not be updated', e),
+    });
   };
   const onReturn = () => { if (document.visibilityState === 'visible' && localDate() !== day) start(); };
   start();
@@ -101,12 +123,10 @@ export async function loadSeasons(today = localDate(), limit = 6): Promise<Seaso
   const log = await readLog();
   if (!log) return [];
   const programs = new Map((await db.programs.toArray()).map((p) => [p.id, p]));
-  // Workouts from before runs were noted: tell the current run from earlier ones by its start.
-  const runOf = (s: Session) => s.run ?? (s.startedAt >= (programs.get(s.programId!)?.runStartedAt ?? Infinity) ? programs.get(s.programId!)!.runStartedAt : 0);
   const runs = new Map<string, Session[]>();
   for (const s of log.sessions.sort((a, b) => a.startedAt - b.startedAt)) {
     if (!s.programId) continue;
-    const id = `${s.programId}:${runOf(s)}`;
+    const id = `${s.programId}:${s.run ?? 0}`;
     (runs.get(id) ?? runs.set(id, []).get(id)!).push(s);
   }
   const active = [...programs.values()].find((p) => p.active);

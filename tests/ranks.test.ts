@@ -162,6 +162,29 @@ describe('the overall rank', () => {
   });
 });
 
+describe('peaks', () => {
+  test('hold a high that came from an older, weaker lift dropping out of the 8 weeks', () => {
+    // Together 1500. From the day the weak lift is 8 weeks old the strong one stands alone.
+    const sets = [worth('bench', '2026-02-01', 2000), worth('fly', '2026-01-01', 1000)];
+    expect(muscle(compute(sets, { today: '2026-02-26' }), 'chest')).toMatchObject({ rating: 2000, peak: 2000 });
+    expect(muscle(compute(sets, { today: '2026-06-01' }), 'chest')).toMatchObject({ rating: null, peak: 2000, peakDate: '2026-02-26' });
+  });
+  test('are never below any rating shown on any day', () => {
+    let seed = 11; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+    const ids = ['bench', 'fly', 'row', 'ohp', 'curl', 'ext', 'squat'];
+    for (let round = 0; round < 25; round++) {
+      const sets = Array.from({ length: 14 }, () => set(ids[Math.floor(random() * ids.length)]!, day(Math.floor(random() * 150)), 80 + random() * 200, 1 + Math.floor(random() * 12)));
+      const shown = Array.from({ length: 230 }, (_, n) => compute(sets, { today: day(n) }));
+      const last = shown.at(-1)!;
+      const top = (list: (number | null | undefined)[]) => { const l = list.filter((x): x is number => x != null); return l.length ? Math.max(...l) : null; };
+      expect(last.overall.peak).toBe(top(shown.map((r) => r.overall.rating)));
+      for (const m of last.muscles) expect(m.peak).toBe(top(shown.map((r) => muscle(r, m.group)?.rating)));
+      for (const l of last.lifts) expect(l.peak).toBe(top(shown.map((r) => lift(r, l.id)?.rating)));
+    }
+  });
+});
+
 describe('three years of training', () => {
   test('gives the same answer as checking every day the slow way, and quickly', () => {
     let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -6,7 +6,7 @@ Every exercise except the box jump earns a rank, every muscle gets one from its 
 
 | Step | Rule |
 | --- | --- |
-| A set | Its estimated one-rep max, `weight x (1 + reps / 30)`. Reps 11 to 20 count half as much, and reps past 20 do not count. |
+| A set with weight | Its estimated one-rep max, `weight x (1 + reps / 30)`. Reps 11 to 20 count half as much, and reps past 20 do not count. |
 | Bodyweight | The value is adjusted for your bodyweight on that day, so a lighter lifter gets more credit for the same weight. |
 | Rating | 0 to 3000, by straight lines between the exercise's five levels: Beginner 500, Novice 1000, Intermediate 1500, Advanced 2000, Elite 2500. |
 | A lift | Its best set of the last 8 weeks. Only working sets of finished workouts count. |
@@ -20,10 +20,10 @@ Some exercises are measured another way:
 | --- | --- |
 | Pull-ups and dips | You plus the weight you add |
 | Assisted machines | You minus the help |
-| Leg raises, push-ups and similar | Reps, not adjusted for bodyweight. Weight you hold counts as a share of your own. |
+| Leg raises, push-ups and similar | Every rep, not adjusted for bodyweight. Weight you hold counts as a share of your own. |
 | Farmer's carry | Weight per hand |
 
-An exercise you made yourself borrows the closest one with the same main muscle and equipment, and the app says which. If you mark it "Keep it steady", as you would a jump or a carry, it is not ranked.
+An exercise you made yourself borrows the closest one with the same main muscle and equipment, and the app says which. A few combinations, such as forearms with no equipment, have nothing close and are not ranked. A built-in exercise keeps its own numbers when you rename it. If you mark your own "Keep it steady", as you would a jump or a carry, it is not ranked.
 
 ## Where the numbers come from
 

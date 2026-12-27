@@ -34,3 +34,12 @@ export async function repairExercises(units: Units): Promise<void> {
     };
   });
 }
+
+/** Notes on each workout which run of its program it belongs to, while the program still says when its run began. */
+export async function noteRuns(): Promise<void> {
+  const started = new Map((await db.programs.toArray()).map((p) => [p.id, p.runStartedAt]));
+  await db.sessions.filter((s) => s.programId != null && s.run == null).modify((s) => {
+    const run = started.get(s.programId!);
+    s.run = run != null && s.startedAt >= run ? run : 0;
+  });
+}

@@ -14,7 +14,7 @@ import { bodyweightOn, groupName, groupOf, GROUPS, MUSCLES_NEEDED, nextStep, ste
 import { standardFor } from '../engine/standards';
 import { formatDate, localDate } from '../lib/dates';
 import { plural } from '../lib/format';
-import { describeBest, describeMore } from '../lib/rankText';
+import { describeBest, describeMore, describeSeason } from '../lib/rankText';
 import { drawRankCard } from '../lib/shareCard';
 import { fromDisplay } from '../lib/units';
 import { href } from '../router';
@@ -93,7 +93,7 @@ export function RanksScreen() {
           <Icon name="share" />Share my ranks</ShareButton>
       )}
       <div className="stack tight dim small">
-        <p>A lift ranks on your best set of the last 8 weeks. Reps past 10 count half, and 20 is the most that counts. A muscle takes your two best lifts. Ranks go down as well as up. Your peak stays.</p>
+        <p>A lift ranks on your best set of the last 8 weeks. With weights, reps past 10 count half and 20 is the most that counts. Push-ups, leg raises and the like count every rep. A muscle takes your two best lifts. Ranks go down as well as up. Your peak stays.</p>
         <p>{TIERS.map((t) => `${t.tier} ${t.from ? `${t.from}+` : 'under 500'}`).join(', ')}. Each has three steps, III up to I.</p>
         <p>Bench press, squat and deadlift are measured against drug-tested competition lifters. Gold III starts at the lower tenth, Platinum III in the middle and Diamond III at the top tenth. Everything else is an estimate. If a machine feels off, edit the exercise and move its Gold mark.</p>
         <p>{CREDIT}</p>
@@ -135,7 +135,7 @@ function MuscleCard({ group, rank, lifts, exercises, settings, bodyweight, open,
   return (
     <li data-muscle={group}>
       <details className="card fold muscle" open={open} onToggle={(e) => { if (e.currentTarget.open !== open) onToggle(e.currentTarget.open); }}>
-        <summary aria-label={`${groupName(group)}, ${rank.rating != null ? stepOf(rank.rating).label : 'no rank right now'}`}>
+        <summary>
           <RankPlate rating={rank.rating} size={48} />
           <span className="grow">
             <span className="row"><h2 className="grow">{groupName(group)}</h2><span className="num rank-rating">{rank.rating ?? '–'}</span></span>
@@ -155,9 +155,9 @@ function LiftRow({ rank, exercise, counts, settings, bodyweight }: { rank: Store
   const config = rankConfig(settings)!;
   const standard = standardFor(exercise, config.sex);
   const { rating, best } = rank;
-  const more = rating != null && best && standard && describeMore(rating, best, standard, { equipment: exercise.equipment, units: settings.units, bodyweight, config });
+  const more = rating != null && best && standard && describeMore(rating, best, standard, { units: settings.units, bodyweight, config });
   return (
-    <li><a className="rank-lift" href={href('exercise', exercise.id)} aria-label={exercise.name}>
+    <li><a className="rank-lift" href={href('exercise', exercise.id)}>
       <RankPlate rating={rating} size={36} />
       <span className="grow">
         <span className="row"><h3 className="grow">{exercise.name}</h3>{counts && <span className="tag">Counts</span>}<span className="num rank-number">{rating ?? '–'}</span></span>
@@ -182,7 +182,7 @@ function SeasonRow({ season }: { season: Season }) {
       <span className="grow">
         <h3>{season.name}</h3>
         <span className="dim small block">Season {season.number} · {formatDate(season.from)} to {season.current ? 'now' : formatDate(season.to)} · {plural(season.workouts, 'workout')}</span>
-        <span className="small block">{end.overall.rating == null ? 'No overall rank' : start.overall.rating == null ? `${season.current ? 'Now' : 'Ended'} ${stepOf(end.overall.rating).label}, ${end.overall.rating}` : `${stepOf(start.overall.rating).label} to ${stepOf(end.overall.rating).label}, ${end.overall.rating >= start.overall.rating ? 'up' : 'down'} ${Math.abs(end.overall.rating - start.overall.rating)}`}</span>
+        <span className="small block">{describeSeason(start.overall.rating, end.overall.rating, season.current)}</span>
         {climbs.length > 0 && <span className="dim small block">Most gained: {climbs.map((c) => `${c.name.toLowerCase()} +${c.by}`).join(', ')}</span>}
       </span>
       {season.current && <span className="tag">Now</span>}
