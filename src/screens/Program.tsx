@@ -5,6 +5,7 @@ import { Confirm, Icon, Sheet, toast } from '../components/ui';
 import { db } from '../db/db';
 import type { Program, ProgramDay, Session } from '../db/types';
 import { blockProgress, weekProgress } from '../engine/program';
+import { whyNotReady } from '../db/editProgram';
 import { exportProgram } from '../import/json';
 import { activateProgram, deleteProgram, restartProgram } from '../db/programs';
 import { formatDate } from '../lib/dates';
@@ -30,9 +31,10 @@ export function ProgramScreen() {
   return (
     <main className="screen">
       {active ? <Block program={active} days={days} sessions={sessions} onMenu={() => setMenu(active)} /> : (
-        <div className="stack"><h1>No program yet</h1><p className="dim">Import a spreadsheet or a program file to get started.</p></div>
+        <div className="stack"><h1>No program yet</h1><p className="dim">Import a spreadsheet or a program file, or build one here.</p></div>
       )}
       <a className={`btn wide ${active ? '' : 'primary big'}`} href={href('import')}><Icon name="plus" />Import a program</a>
+      <a className="btn wide" href={href('new')}><Icon name="plus" />Create a program</a>
       {others.length > 0 && (
         <section className="section">
           <header><h2>Other programs</h2></header>
@@ -48,7 +50,8 @@ export function ProgramScreen() {
       {menu && (
         <Sheet title={menu.name} onClose={() => setMenu(null)}>
           <div className="stack">
-            {!menu.active && <button className="btn primary wide" onClick={async () => { await activateProgram(menu.id); setMenu(null); toast(`${menu.name} is now active`); }}>Use this program</button>}
+            {!menu.active && <button className="btn primary wide" onClick={async () => { const missing = await whyNotReady(menu.id); if (missing) return toast(missing); await activateProgram(menu.id); setMenu(null); toast(`${menu.name} is now active`); }}>Use this program</button>}
+            <a className="btn wide" href={href('edit', menu.id, menu.currentWeek)}>Edit program</a>
             <ShareButton build={async () => jsonFile(`${safeFileName(menu.name)}.json`, await exportProgram(menu.id))}><Icon name="share" />Export as a file</ShareButton>
             <button className="btn wide" onClick={async () => { await restartProgram(menu.id); setMenu(null); toast('Back to the first week. Your logs are kept.'); }}>Start again from week 1</button>
             <button className="btn danger wide" onClick={() => { setDeleting(menu); setMenu(null); }}><Icon name="trash" />Delete program</button>

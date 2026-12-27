@@ -232,6 +232,14 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.6); animation: fade 160ms; }
 .dock-bar { position: sticky; bottom: calc(var(--bottom) + var(--tabs) + 8px); }
 .dock-bar .btn { box-shadow: 0 0 0 8px var(--bg); }
 
+/* Editing a day */
+.edit-row { position: relative; display: flex; align-items: center; min-height: 64px; padding: 8px 6px 8px 16px; }
+.edit-row > .grow { padding: 4px 8px 4px 0; }
+.edit-row .icon-btn:disabled { opacity: 0.25; }
+.edit-row[data-in-superset] { padding-left: 28px; }
+.edit-row[data-in-superset]::before { content: ''; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--dust); }
+.edit-row[data-linked]::before { bottom: -15px; z-index: 1; }
+
 /* Set sheet */
 .stepper { display: flex; align-items: stretch; height: 68px; border-radius: 16px; background: var(--s2); border: 2px solid transparent; }
 .stepper[data-active] { border-color: var(--chalk); }

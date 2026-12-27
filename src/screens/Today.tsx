@@ -44,6 +44,7 @@ export function TodayScreen() {
           <>
             <div className="stack"><h1>Bring your program in</h1><p className="dim">Import a spreadsheet and today’s workout shows up here, with a weight and rep target for every set.</p></div>
             <a className="btn primary big" href={href('import')}>Import a program</a>
+            <a className="btn" href={href('new')}>Create one here</a>
           </>
         ) : data.week.next ? <DayStart key={data.week.next.id + program.currentWeek} program={program} day={data.week.next} week={program.currentWeek} />
         : data.following ? (

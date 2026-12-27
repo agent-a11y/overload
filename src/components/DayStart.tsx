@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import type { Program, ProgramDay } from '../db/types';
 import { splitDayLabel } from '../engine/program';
 import { formatLoadUnit, formatRange } from '../lib/format';
-import { replace } from '../router';
+import { href, replace } from '../router';
 import { unlockAudio } from '../workout/audio';
 import { blocks } from '../workout/flow';
 import { activeSession, previewDay, startSession } from '../workout/session';
@@ -63,6 +63,7 @@ export function DayStart({ program, day, week, done }: { program: Program; day: 
           ))}
         </ul>
       )}
+      <a className="btn wide" href={href('edit-day', day.id)}>Edit this workout</a>
       <div className="dock-bar">
         {open
           ? <button className="btn primary big wide" onClick={() => { unlockAudio(); replace('workout'); }}>Resume your open workout</button>
