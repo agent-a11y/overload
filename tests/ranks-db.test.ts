@@ -9,13 +9,14 @@ import { stepOf } from '../src/engine/ranks';
 import { saveProgram } from '../src/import/save';
 import { parseSheets } from '../src/import/spreadsheet';
 import * as w from '../src/workout/session';
+import { aSession } from './rows';
 
 const TODAY = '2026-12-21';
 let n = 0;
 /** A finished (or open) session with one set of one exercise. */
 async function log(date: string, exerciseId: string, weight: number, reps: number, more: { status?: 'done' | 'active'; type?: SetLog['type']; program?: string; run?: number } = {}) {
   const id = `s${++n}`;
-  await db.sessions.add({ id, date, status: more.status ?? 'done', startedAt: n, programId: more.program ?? null, programName: more.program ?? '', run: more.run } as never);
+  await db.sessions.add(aSession({ id, date, status: more.status ?? 'done', startedAt: n, programId: more.program ?? null, programName: more.program ?? '', run: more.run }));
   await db.sets.add({ id: `set${n}`, sessionId: id, entryId: `e${n}`, exerciseId, type: more.type ?? 'working', weight, reps, at: n, order: 0, setNumber: 1, parentId: null, targetReps: null, rir: null });
   return id;
 }
@@ -185,7 +186,7 @@ describe('seasons', () => {
   });
   test('the update tells the current run from earlier ones, once', async () => {
     await program('A', { active: 1, runStartedAt: 50 });
-    await db.sessions.bulkAdd([[10, 'a'], [60, 'b']].map(([startedAt, id]) => ({ id, date: '2026-06-01', status: 'done', startedAt, programId: 'A', programName: 'A' })) as never);
+    await db.sessions.bulkAdd([[10, 'a'], [60, 'b']].map(([startedAt, id]) => aSession({ id: id as string, date: '2026-06-01', startedAt: startedAt as number, programId: 'A', programName: 'A' })));
     const { library: _, ...old } = await getSettings();
     await db.settings.put(old as never);
     await ensureSeeded();

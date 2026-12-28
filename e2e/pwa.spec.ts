@@ -74,3 +74,29 @@ test('every tab opens from every other tab without a full page load', async ({ p
   }
   expect(errors).toEqual([]);
 });
+
+test('restarting after a crash picks up a new version, which may be the one that fixes it', async ({ page }, info) => {
+  const dist = info.outputPath('dist');
+  const port = String(4300 + info.parallelIndex);
+  const url = `http://localhost:${port}/overload/`;
+  cpSync('dist', dist, { recursive: true });
+  let server: ChildProcess | undefined;
+  try {
+    server = spawn('node', ['scripts/serve-dist.mjs'], { env: { ...process.env, DIST: dist, PORT: port } });
+    await expect.poll(() => fetch(url).then((r) => r.status, () => 0)).toBe(200);
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.reload();
+    appendFileSync(`${dist}/sw.js`, '\n// a new version\n');
+    const waiting = () => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r!.waiting)));
+    await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()).then(() => undefined));
+    await expect.poll(waiting).toBe(true);
+
+    await page.goto(`${url}#/%`);
+    await page.getByRole('button', { name: 'Restart the app' }).click();
+    await expect(page.getByRole('heading', { name: 'Bring your program in' })).toBeVisible();
+    await expect.poll(waiting).toBe(false);
+  } finally {
+    server?.kill();
+  }
+});

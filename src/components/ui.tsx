@@ -123,10 +123,10 @@ let toastTimer: ReturnType<typeof setTimeout>;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function toast(text: string) {
+export function toast(text: string, ms = 2600) {
   toastText = text;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastText = null; emit(); }, 2600);
+  toastTimer = setTimeout(() => { toastText = null; emit(); }, ms);
   emit();
 }
 

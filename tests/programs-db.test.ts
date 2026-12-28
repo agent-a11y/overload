@@ -4,6 +4,7 @@ import { activateProgram, deleteProgram, restartProgram } from '../src/db/progra
 import { ensureSeeded } from '../src/db/setup';
 import { programName, parseSheets } from '../src/import/spreadsheet';
 import { saveProgram } from '../src/import/save';
+import { aSession } from './rows';
 
 const make = (name: string) => saveProgram(
   parseSheets([{ name: 's', rows: [['Week', 'Day', 'Exercise', 'Sets', 'Reps'], [1, 'D1', 'Squat', 3, 5], [2, 'D1', 'Squat', 3, 5]] }], name),
@@ -19,7 +20,7 @@ test('exactly one program is active', async () => {
   expect(await active()).toEqual([a]);
 });
 test('deleting a program removes its plan, keeps its workouts and activates another', async () => {
-  await db.sessions.add({ id: 's', programId: b, status: 'done', date: '2026-12-21' } as never);
+  await db.sessions.add(aSession({ id: 's', programId: b, date: '2026-12-21' }));
   await deleteProgram(b);
   expect(await active()).toEqual([a]);
   expect(await db.plannedExercises.where({ programId: b }).count()).toBe(0);

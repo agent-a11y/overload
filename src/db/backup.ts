@@ -1,6 +1,7 @@
 import Papa from 'papaparse';
 import { epley } from '../engine/e1rm';
 import { toDisplay } from '../lib/units';
+import { findDamage } from './check';
 import { db } from './db';
 import { ensureSeeded, getSettings, updateSettings } from './setup';
 import type { Settings } from './types';
@@ -38,9 +39,8 @@ export function parseBackup(text: string): Backup {
   if ((file?.format as string) === 'overload-program') throw new Error('This is a program, not a backup. Import it from the Program tab.');
   if (file?.format !== 'overload-backup') throw new Error('This file is not a backup.');
   if (typeof file.version !== 'number' || file.version > VERSION) throw new Error('This backup is from a newer version of the app. Update first.');
-  const lists = Object.values(file.data ?? {});
-  const sound = file.data && lists.every((rows) => Array.isArray(rows) && rows.every((r) => typeof (r as { id?: unknown } | null)?.id === 'string'));
-  if (!sound || !Array.isArray(file.data!.sets) || !Array.isArray(file.data!.sessions)) throw new Error('This backup is damaged and was not used.');
+  const damage = findDamage(file.data) ?? (Number.isNaN(Date.parse(String(file.exportedAt))) ? 'Its date is missing.' : null);
+  if (damage) throw new Error(`This backup is damaged and was not used. ${damage}`);
   return file as Backup;
 }
 
@@ -53,8 +53,9 @@ export async function restoreBackup(backup: Backup): Promise<void> {
       if (rows?.length) await table.bulkAdd(rows);
     }
     await updateSettings({ lastBackupAt: Date.parse(backup.exportedAt) || null });
+    // Inside, so that a correction that fails also brings the old data back.
+    await ensureSeeded();
   });
-  await ensureSeeded();
 }
 
 const TYPE_NAMES = { warmup: 'warm-up', working: 'working', drop: 'drop' } as const;

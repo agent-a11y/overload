@@ -1,5 +1,6 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { CrashGuard } from './components/CrashGuard';
 import { Icon, Toaster, type IconName } from './components/ui';
 import { href, useRoute } from './router';
 import { DayScreen } from './screens/Day';
@@ -68,7 +69,7 @@ export function App() {
           <button className="btn" onClick={() => void updateServiceWorker(true)}>Update</button>
         </div></div>
       )}
-      <div key={name}>{screenFor(route)}</div>
+      <div key={name}><CrashGuard place={route.join('/')}>{screenFor(route)}</CrashGuard></div>
       {!NO_TABS.has(name) && (
         <nav className="tabs" aria-label="Main">
           {TABS.map((t) => (
