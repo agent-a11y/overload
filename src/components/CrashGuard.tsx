@@ -1,6 +1,7 @@
 import { Component, useState, type ReactNode } from 'react';
+import { db } from '../db/db';
 import { href, replace } from '../router';
-import { activeSession, finishSession } from '../workout/session';
+import { activeSession, discardSession, finishSession } from '../workout/session';
 import { BackupButton, RestoreButton } from './BackupSection';
 import { Confirm, Icon, toast, Toaster } from './ui';
 
@@ -45,8 +46,10 @@ export function CrashScreen({ error, place, whole, title, advice, onRetry }: {
   const endWorkout = async () => {
     try {
       const open = await activeSession();
-      if (open) await finishSession(open.id);
-      toast('Workout saved');
+      // With nothing logged, saving it would tick the day off and could move the program on a week.
+      const logged = open ? await db.sets.where({ sessionId: open.id }).filter((s) => s.at != null).count() : 0;
+      if (open) await (logged ? finishSession : discardSession)(open.id);
+      toast(logged ? 'Workout saved' : 'Workout removed');
       replace('');
     } catch {
       setEnding(false);
@@ -74,7 +77,7 @@ export function CrashScreen({ error, place, whole, title, advice, onRetry }: {
           <button className="btn wide" onClick={() => navigator.clipboard.writeText(details).then(() => toast('Copied'), () => toast('Copying did not work'))}>Copy the details</button>
         </div>
       </details>
-      {ending && <Confirm title="End this workout?" body="It keeps every set you logged and drops the rest." action="End workout" onClose={() => setEnding(false)} onConfirm={endWorkout} />}
+      {ending && <Confirm title="End this workout?" body="It keeps every set you logged and drops the rest. If you logged none, the workout is removed and the day stays open." action="End workout" onClose={() => setEnding(false)} onConfirm={endWorkout} />}
       {whole && <Toaster />}
     </main>
   );

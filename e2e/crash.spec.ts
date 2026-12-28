@@ -62,6 +62,21 @@ test('a workout that cannot be shown can still be backed up, left and ended', as
   await expect(page.getByText('Never backed up')).toBeVisible();
 });
 
+test('ending a crashed workout with nothing logged leaves the day to do', async ({ page }) => {
+  await importProgram(page, 'samples/push-pull-legs.json');
+  const day = await page.locator('main h1').innerText();
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeVisible();
+  await damage(page, 'entries', 'rec');
+  await page.reload();
+  await page.getByRole('button', { name: 'End this workout' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'End workout' }).click();
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  await expect(page.locator('main h1')).toHaveText(day);
+  await page.goto('./#/progress/workouts');
+  await expect(page.getByText('Finished workouts are listed here.')).toBeVisible();
+});
+
 test('the tabs keep working, and a crash in Settings can be undone with a backup', async ({ page }, info) => {
   await importProgram(page, 'samples/push-pull-legs.json');
   await page.goto('./#/settings');

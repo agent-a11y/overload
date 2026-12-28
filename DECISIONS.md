@@ -89,6 +89,9 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 
 - **A cancelled share sheet is not a backup.** The date only moves when the file was shared or saved.
 - **With no backup yet, the 14 days count from your first workout.**
+- **A backup with missing or wrong fields is refused before anything is replaced,** and the message says which row. The rules are in `src/db/check.ts`, one per saved field. The test setup backs up and re-reads whatever each database test leaves behind, so a rule cannot turn away the app's own data.
+- **Links to rows that are gone are not a reason to refuse.** The screens cope with them, and a backup may be the only copy.
+- **A backup made from data that is already damaged says so** and does not count as a backup.
 - **Restoring replaces everything except photos,** in one step. If any part fails, nothing changes.
 - **CSV weights use the unit on screen,** and the column heading names it.
 
@@ -118,6 +121,12 @@ The rules are in `src/engine/progression.ts`, every threshold is in `src/engine/
 - **The app checks for a new version when you open it.** That is the only network request it makes once installed.
 - **The install check runs Chrome's own installability test** in `e2e/pwa.spec.ts`. Lighthouse dropped its PWA checks.
 - **`npm audit` reports moderate issues in the build tool** (`workbox-build` and its file matcher). They run only while building, and none of that code is in the app.
+
+## Crashes
+
+- **A screen that cannot be drawn shows a crash screen, and the tabs keep working.** Before, one error left the whole app blank.
+- **It can end a workout,** because a workout that cannot be shown would otherwise block every new one. With nothing logged the workout is removed, so the day stays open.
+- **Restarting from it moves to the newest version that has been downloaded.** That may be the version with the fix.
 
 ## Ranks
 
