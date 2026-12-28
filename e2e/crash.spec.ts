@@ -84,6 +84,22 @@ test('the tabs keep working, and a crash in Settings can be undone with a backup
   await expect(page.getByText('Backup restored')).toBeVisible();
 });
 
+test('a broken list does not take the other screens of its tab with it', async ({ page }) => {
+  await importProgram(page, 'samples/push-pull-legs.json');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await enterWeight(page, '185');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await damage(page, 'sessions', 'dayLabel');
+  await page.goto('./#/progress/workouts');
+  await page.reload();
+  await expect(crashed(page)).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Progress' }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
+  await expect(crashed(page)).toBeHidden();
+});
+
 test('a crash outside the screens has a way back too', async ({ page }) => {
   await page.goto('./#/%');
   await expect(page.getByRole('heading', { name: 'Overload stopped working' })).toBeVisible();
