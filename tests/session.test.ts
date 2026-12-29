@@ -408,6 +408,9 @@ test('trying another weight on one set leaves the sets after it as planned', asy
   // Logging it as it stands keeps it that way.
   await w.logSet(s1!.id, { weight: 140, reps: 9 }, T + 1000);
   expect((await working(sid, 0)).map((s) => s.weight)).toEqual([140, 135, 135]);
+  // A logged set is a record of what was done.
+  await w.trySet(s1!.id, { weight: 150, reps: 5 });
+  expect((await working(sid, 0))[0]).toMatchObject({ weight: 140, reps: 9 });
   // Drops follow the set they hang on.
   const last = (await working(sid, 2)).at(-1)!;
   await w.editSet((await working(sid, 2))[0]!.id, { weight: 50, reps: 12 });
