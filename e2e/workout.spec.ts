@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { dock, enterWeight, importProgram, logNext } from './helpers';
 
 test('an unfinished workout and its rest survive closing the app', async ({ page, context }) => {
@@ -194,12 +194,25 @@ test('a bar weight is kept when a plate is tapped straight after typing it', asy
   await expect(page.getByLabel('Bar weight')).toHaveValue('35');
 });
 
+/** Waits until the exercise list has stopped moving. */
+async function settled(page: Page) {
+  let last = -1;
+  await expect.poll(async () => {
+    const now = await page.locator('main.workout').evaluate((e) => e.scrollTop);
+    const still = now === last;
+    last = now;
+    return still;
+  }, { intervals: [500] }).toBe(true);
+}
+
 test('the timer bar and the header cannot come loose: only the exercise list scrolls', async ({ page }) => {
   await importProgram(page, 'samples/four-day-16-weeks.xlsx');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await enterWeight(page, '185');
   await enterWeight(page, '135');
   await expect(page.getByTestId('rest-timer')).toBeVisible();
+  // Logging scrolls to the next set. On a slow machine that could move the list while this measures it.
+  await settled(page);
   const height = page.viewportSize()!.height;
   const pinned = async () => {
     // iOS moves pinned parts with the page, and can lose track. With a page that cannot move, there is nothing to lose.
