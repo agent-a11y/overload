@@ -139,6 +139,9 @@ Ranks read the log and never feed back into the progression engine. How they wor
 - **An exercise ranks its main muscle only.** A squat ranks quads, not glutes.
 - **The first rank of a muscle or of everything together is news,** and so is each step up. The first rank of a single lift is not, and neither is coming back after a long break.
 - **The line during a workout** names the highest step your planned set reaches, or the next one when it is at most three reps past the plan. It stays away on deload and low-energy days, which are light on purpose.
+- **It stays inside the rep range,** because a set below it counts as a miss for the plan.
+- **When more reps will not do it, it offers one weight step up,** if that is no harder than three extra reps would be. Reps past 10 prove less, so a little more weight is often the easier way. It stays away after a missed or stalled session, once a set today fell short, and for exercises held steady.
+- **"Try it" changes that one set.** Changing a weight by hand also moves the sets after it, and a few heavy sets short of the range would hold the plan back next time.
 - **Ranks update when a workout is finished,** not after every set. With years of sets, that would slow down logging.
 - **Seasons are worked out from the log,** not saved. Every season is measured the same way, and correcting an old workout corrects its season.
 - **"More for Gold I" is one-rep max** at your current bodyweight, not weight on the bar for your usual reps.

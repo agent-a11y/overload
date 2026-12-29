@@ -123,17 +123,44 @@ export const goldAt = (standard: Standard, bodyweight: number | null, config: Ad
 export interface Target { weight: number; reps: number; step: Step }
 /**
  * A set at this weight that moves the lift up today: the highest step the planned reps reach, with the
- * fewest reps that reach it, or the next step when it is only a few reps past the plan.
+ * fewest reps in the rep range that reach it, or the next step when it is only a few reps past the plan.
  */
-export function targetFor({ standard, rating, weight, reps, bodyweight, config }: {
-  standard: Standard; rating: number; weight: number; reps: number; bodyweight: number | null; config: Adjustment;
+export function targetFor({ standard, rating, weight, reps, repMin, bodyweight, config }: {
+  standard: Standard; rating: number; weight: number; reps: number; repMin?: number | null; bodyweight: number | null; config: Adjustment;
 }): Target | null {
   const reached = (r: number) => stepFor(standard, { weight, reps: r }, bodyweight, config);
   const planned = reached(reps)?.index ?? -1;
   const goal = Math.max(planned, stepOf(rating).index + 1);
-  for (let r = 1; r <= reps + REACH; r++) {
+  for (let r = Math.max(1, Math.min(repMin ?? 1, reps)); r <= reps + REACH; r++) {
     const step = reached(r);
     if (step && step.index >= goal) return { weight, reps: r, step };
+  }
+  return null;
+}
+
+/** What a set moves in all, to compare how hard two sets are. Null for exercises counted in reps or distance. */
+function loadOf(kind: StandardKind, weight: number, bodyweight: number | null): number | null {
+  if (kind === 'load') return weight;
+  if (bodyweight == null || kind === 'reps' || kind === 'distance') return null;
+  return kind === 'bodyweight' ? bodyweight + weight : Math.max(0, bodyweight - weight);
+}
+
+/**
+ * The next step up with the next weight instead, for when more reps at the planned one do not get there:
+ * each rep past 10 proves less, so a little more weight can be the easier way. It stays inside the rep
+ * range, and is never harder than the extra reps that `targetFor` allows.
+ */
+export function nextWeightTarget({ standard, rating, weight, reps, next, repMin, repMax, bodyweight, config }: {
+  standard: Standard; rating: number; weight: number; reps: number; next: number; repMin: number; repMax: number; bodyweight: number | null; config: Adjustment;
+}): Target | null {
+  const planned = loadOf(standard.kind, weight, bodyweight);
+  const load = loadOf(standard.kind, next, bodyweight);
+  if (planned == null || load == null) return null;
+  const hardest = epley(planned, reps + REACH) + 1e-6;
+  const goal = stepOf(rating).index + 1;
+  for (let r = repMin; r <= repMax && epley(load, r) <= hardest; r++) {
+    const step = stepFor(standard, { weight: next, reps: r }, bodyweight, config);
+    if (step && step.index >= goal) return { weight: next, reps: r, step };
   }
   return null;
 }

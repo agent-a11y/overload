@@ -398,3 +398,20 @@ test('an exercise held steady gets no warm-up sets, even at one rep', async () =
   expect((await rows(lift!.id)).filter((s) => s.type === 'warmup').length).toBeGreaterThan(0);
   expect((await rows(carry!.id)).filter((s) => s.type === 'warmup')).toEqual([]);
 });
+
+test('trying another weight on one set leaves the sets after it as planned', async () => {
+  const sid = await start();
+  const [s1, s2, s3] = await working(sid, 0);
+  await w.editSet(s1!.id, { weight: 135, reps: 10 });
+  await w.trySet(s1!.id, { weight: 140, reps: 9 });
+  expect((await working(sid, 0)).map((s) => [s.id, s.weight, s.reps])).toEqual([[s1!.id, 140, 9], [s2!.id, 135, 8], [s3!.id, 135, 8]]);
+  // Logging it as it stands keeps it that way.
+  await w.logSet(s1!.id, { weight: 140, reps: 9 }, T + 1000);
+  expect((await working(sid, 0)).map((s) => s.weight)).toEqual([140, 135, 135]);
+  // Drops follow the set they hang on.
+  const last = (await working(sid, 2)).at(-1)!;
+  await w.editSet((await working(sid, 2))[0]!.id, { weight: 50, reps: 12 });
+  await w.trySet(last.id, { weight: 60, reps: 10 });
+  const drops = (await rows((await entries(sid))[2]!.id)).filter((s) => s.type === 'drop');
+  expect(drops.map((d) => d.weight)).toEqual([50, 40]);
+});

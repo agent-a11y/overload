@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { dock, importProgram } from './helpers';
 
@@ -112,4 +112,37 @@ test('light days chase no rank', async ({ page }) => {
   await first(page, 'Barbell Bench Press', '145');
   await expect(dock(page)).toBeVisible();
   await expect(page.locator('.rank-line')).toHaveCount(0);
+});
+
+test('when more reps will not do it, one step heavier is offered for one set', async ({ page }, info) => {
+  await page.clock.install({ time: new Date('2026-12-21T17:00:00') });
+  const file = info.outputPath('rows.json');
+  writeFileSync(file, JSON.stringify({ format: 'overload-program', version: 1, name: 'Rows', repeat: true, weeks: [{ week: 1, days: [
+    { label: 'Day 1 - Pull', exercises: [{ name: 'Dumbbell Row', sets: 3, reps: '12-15' }] },
+    { label: 'Day 2 - Pull', exercises: [{ name: 'Dumbbell Row', sets: 3, reps: '12-15' }] },
+  ] }] }));
+  await importProgram(page, file);
+  await page.goto('./#/progress/ranks');
+  await page.getByRole('button', { name: 'Men’s', exact: true }).click();
+  const weight = page.getByRole('textbox', { name: 'Bodyweight in lb' });
+  await weight.fill('170'); await weight.press('Enter');
+  await expect(page.getByRole('heading', { name: 'No overall rank yet' })).toBeVisible();
+  await start(page, /Day 1 - Pull/);
+  await first(page, 'Dumbbell Row', '60');
+  await finish(page);
+
+  await page.clock.setSystemTime(new Date('2026-12-23T17:00:00'));
+  await start(page, /Day 2 - Pull/);
+  const line = page.locator('.rank-line');
+  await expect(line).toContainText('One step heavier, 65 × 12 gets you Silver I');
+  await line.getByRole('button', { name: 'Try 65 × 12 on the next set' }).click();
+  const cell = (n: number) => page.getByRole('button', { name: `Weight for Dumbbell Row set ${n}` });
+  await expect(cell(1)).toHaveText('65');
+  await expect(cell(2)).toHaveText('60');
+  // Now it is the plan for this set, so there is nothing left to try.
+  await expect(line).toContainText('65 × 12 gets you Silver I');
+  await expect(line.getByRole('button')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Log Dumbbell Row set 1' }).click();
+  await expect(line).toContainText('Silver I reached.');
+  await expect(cell(2)).toHaveText('60');
 });

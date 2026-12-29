@@ -411,6 +411,7 @@ tr[data-type='warmup'] .set-values button, tr[data-type='drop'] .set-values butt
 .season { align-items: flex-start; }
 .rank-up .list { width: 100%; animation: fade 400ms 700ms both; }
 .rank-line { display: flex; align-items: center; gap: 8px; padding: 2px 0 4px; }
+.rank-line .try { flex: none; margin-left: auto; min-height: 44px; padding: 0 16px; }
 .rank-rating { font-size: 28px; line-height: 1; font-weight: 800; }
 .rank-number { font-size: 21px; line-height: 1; }
 .rank-bar { margin: 8px 0 2px; height: 7px; background: var(--s3); }

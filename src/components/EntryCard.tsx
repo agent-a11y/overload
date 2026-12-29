@@ -6,7 +6,7 @@ import type { RankNote } from '../workout/rankNote';
 import { formatLoad, formatLoadUnit, formatRange, plural, setLabel } from '../lib/format';
 import { formatDuration, toDisplay } from '../lib/units';
 import { gridFor } from '../workout/history';
-import { addSet, fillOpenSets, moveEntry, skipEntry, swapEntry } from '../workout/session';
+import { addSet, fillOpenSets, moveEntry, skipEntry, swapEntry, trySet } from '../workout/session';
 import { ExerciseForm } from './ExerciseForm';
 import { ExercisePicker } from './ExercisePicker';
 import { PlateBar } from './PlateBar';
@@ -27,6 +27,7 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
   const { units } = settings;
   const working = sets.filter((s) => s.type === 'working');
   const first = working[0];
+  const open = working.find((s) => s.at == null);
   const started = sets.some((s) => s.at != null);
   const onBar = sets.find((s) => s.id === nextId) ?? sets.find((s) => s.at == null && s.type === 'working') ?? sets.at(-1);
   const swap = async (id: string) => {
@@ -52,7 +53,8 @@ export function EntryCard({ entry, exercise, sets, settings, nextId, inSuperset,
           <p className="reason" data-stalled={entry.rec.stalled || undefined}>{entry.rec.reason}</p>
           {rank && (
             <p className="rank-line" data-reached={rank.reached || undefined}><RankPlate rating={rank.step.from} size={26} />
-              <span>{rank.reached ? <strong>{rank.step.label} reached.</strong> : !rank.target && rank.step.label}{rank.target && <> {formatLoad(rank.target.weight, exercise, units)} × {rank.target.reps} gets you {rank.target.step.label}</>}</span></p>
+              <span>{rank.reached ? <strong>{rank.step.label} reached.</strong> : !rank.target && rank.step.label}{rank.target && <> {rank.change && `One step ${rank.change}, `}{formatLoad(rank.target.weight, exercise, units)} × {rank.target.reps} gets you {rank.target.step.label}</>}</span>
+              {rank.change && open && <button className="btn try" aria-label={`Try ${formatLoad(rank.target!.weight, exercise, units)} × ${rank.target!.reps} on the next set`} onClick={() => trySet(open.id, rank.target!)}>Try it</button>}</p>
           )}
           {entry.rec.suggestLoad != null && first && first.at == null && first.weight === 0 && (
             <button className="btn wide" onClick={() => fillOpenSets(entry.id, { weight: entry.rec.suggestLoad, reps: entry.repMin })}>Add {formatLoadUnit(entry.rec.suggestLoad, undefined, units)}</button>

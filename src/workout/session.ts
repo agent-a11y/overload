@@ -141,15 +141,15 @@ export async function startSession({ dayId, week, lowEnergy, now = Date.now() }:
 
 interface Values { weight: number | null; reps: number | null }
 
-/** Changes a row. A new weight also moves the later rows that still had the old one. */
-async function applyValues(set: SetLog, { weight, reps }: Values): Promise<void> {
+/** Changes a row. A new weight also moves the later rows that still had the old one, unless it is for this row alone. */
+async function applyValues(set: SetLog, { weight, reps }: Values, alone = false): Promise<void> {
   await db.sets.update(set.id, { weight, reps });
   if (set.type !== 'working' || weight === set.weight) return;
   const settings = await getSettings();
   const exercise = await getExercise(set.exerciseId);
   const all = await entrySets(set.entryId);
   const changed = new Set([set.id]);
-  for (const s of all) {
+  if (!alone) for (const s of all) {
     if (s.type === 'working' && s.at == null && s.order > set.order && (s.weight == null || s.weight === set.weight)) {
       changed.add(s.id);
       await db.sets.update(s.id, { weight });
@@ -167,6 +167,14 @@ export async function editSet(setId: string, values: Values): Promise<void> {
     if (!set) return;
     await applyValues(set, values);
     if (set.type === 'working' && set.setNumber === 1 && set.at == null && values.weight !== set.weight) await refreshWarmups(set.entryId, values.weight);
+  });
+}
+
+/** Another weight for one set. The ones after it stay as planned, so a go at a rank does not turn the rest into misses. */
+export async function trySet(setId: string, values: Values): Promise<void> {
+  await write(async () => {
+    const set = await db.sets.get(setId);
+    if (set?.at === null) await applyValues(set, values, true);
   });
 }
 

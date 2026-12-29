@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  adjust, bodyweightOn, computeRanks, goldAt, GROUPS, moreFor, nextStep, rankMax, rankUps, rate, REFERENCE, stepOf, STEPS, targetFor, tierOf, valueOf,
+  adjust, bodyweightOn, computeRanks, goldAt, GROUPS, moreFor, nextStep, nextWeightTarget, rankMax, rankUps, rate, REFERENCE, stepOf, STEPS, targetFor, tierOf, valueOf,
   type RankLift, type RankSet,
 } from '../src/engine/ranks';
 import type { Standard } from '../src/engine/standards';
@@ -267,5 +267,39 @@ describe('bodyweight on a day', () => {
     expect(bodyweightOn(log, '2026-12-15')).toBe(172);
     expect(bodyweightOn(log, '2026-11-01')).toBe(170);
     expect(bodyweightOn([], '2026-12-15')).toBeNull();
+  });
+});
+
+describe('a step up with the next weight', () => {
+  // 95 is where Silver III starts here.
+  const curl: Standard = { kind: 'load', levels: [50, 95, 150, 200, 250], like: null };
+  const base = { standard: curl, rating: 990, weight: 65, reps: 14, next: 70, repMin: 10, repMax: 15, bodyweight: 170, config: men };
+
+  test('names the fewest reps that get there', () => {
+    expect(nextWeightTarget(base)).toMatchObject({ weight: 70, reps: 12, step: { label: 'Silver III' } });
+  });
+  test('stays inside the rep range, so chasing it never counts as a missed set', () => {
+    expect(nextWeightTarget({ ...base, repMin: 13 })).toMatchObject({ reps: 13 });
+    expect(nextWeightTarget({ ...base, repMax: 11 })).toBeNull();
+  });
+  test('is never harder than three more reps at the planned weight', () => {
+    // 70 x 12 takes as much as 65 x 15.2, so it is fair game from 13 planned reps and not from 12.
+    expect(nextWeightTarget({ ...base, reps: 13 })).toMatchObject({ reps: 12 });
+    expect(nextWeightTarget({ ...base, reps: 12 })).toBeNull();
+    // From 20 to 25 is a quarter more weight.
+    expect(nextWeightTarget({ ...base, standard: { ...curl, levels: [20, 30, 40, 50, 60] }, weight: 20, next: 25, repMin: 12 })).toBeNull();
+  });
+  test('counts your own weight where it is part of the lift', () => {
+    const pullUp: Standard = { kind: 'bodyweight', levels: [150, 225, 280, 330, 380], like: null };
+    const at = { ...base, standard: pullUp, weight: 0, next: 5, reps: 8, repMin: 6, repMax: 10 };
+    // You plus 5 is 175, and nine of those count as 227.5.
+    expect(nextWeightTarget({ ...at, rating: 980 })).toMatchObject({ weight: 5, reps: 9, step: { label: 'Silver III' } });
+    expect(nextWeightTarget({ ...at, rating: 980, bodyweight: null })).toBeNull();
+    // With help, the next weight up is less of it.
+    const assisted: Standard = { ...pullUp, kind: 'assisted', levels: [100, 151, 200, 250, 300] };
+    expect(nextWeightTarget({ ...at, standard: assisted, rating: 980, weight: 60, reps: 9, next: 55 })).toMatchObject({ weight: 55, reps: 10 });
+  });
+  test('not for exercises counted in reps or carried over a distance', () => {
+    for (const kind of ['reps', 'distance'] as const) expect(nextWeightTarget({ ...base, standard: { ...curl, kind } })).toBeNull();
   });
 });

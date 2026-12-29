@@ -20,7 +20,7 @@ import { href, replace } from '../router';
 import { unlockAudio } from '../workout/audio';
 import { blocks, nextSet, openSets, pendingRir } from '../workout/flow';
 import { addExercise, discardSession, finishSession, logSet, unlogSet } from '../workout/session';
-import { rankNote } from '../workout/rankNote';
+import { nextWeight, rankNote } from '../workout/rankNote';
 import { useWakeLock } from '../workout/useWakeLock';
 import { useSessionRecords, useWorkout } from '../workout/useWorkout';
 
@@ -90,10 +90,16 @@ export function WorkoutScreen() {
   /** Light days are light on purpose, so they chase nothing. */
   const rankFor = (exercise: Exercise) => {
     if (!config || !ranks || session.deload || session.lowEnergy) return null;
+    const standard = standardFor(exercise, config.sex);
+    if (!standard) return null;
     const own = sets.filter((s) => s.exerciseId === exercise.id && s.type === 'working');
+    const done = own.filter((s) => s.at != null && s.reps != null);
+    const upcoming = own.find((s) => s.at == null) ?? null;
+    const entry = upcoming && entries.find((e) => e.id === upcoming.entryId);
     return rankNote({
-      standard: standardFor(exercise, config.sex), rating: ranks.stored.get(exercise.id) ?? null, bodyweight: ranks.bodyweight, config,
-      logged: own.flatMap((s) => (s.at != null && s.reps != null ? [{ weight: s.weight ?? 0, reps: s.reps }] : [])), next: own.find((s) => s.at == null) ?? null,
+      standard, rating: ranks.stored.get(exercise.id) ?? null, bodyweight: ranks.bodyweight, config, next: upcoming, repMin: entry?.repMin,
+      logged: done.map((s) => ({ weight: s.weight ?? 0, reps: s.reps! })),
+      other: entry && nextWeight({ entry, exercise, kind: standard.kind, next: upcoming, logged: done, settings }),
     });
   };
   const log = (s: SetLog) => {
